@@ -166,6 +166,9 @@
     },
     "stirlingExperimental": {
       "title": "Stirling · experimental copy"
+    },
+    "bernoulli": {
+      "title": "Fluid Lab · Bernoulli"
     }
   },
   "common": {

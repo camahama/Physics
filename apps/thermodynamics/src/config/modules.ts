@@ -1,3 +1,4 @@
+import { renderBernoulliModule } from "../modules/bernoulli/index.js";
 import { renderStirlingExperimentalModule } from "../modules/stirling-experimental/index.js";
 import { renderHeatTemperatureModule } from "../modules/heat-temperature/index.js";
 import { renderProcessBuilderModule } from "../modules/process-builder/index.js";
@@ -17,6 +18,7 @@ export type ModuleDefinition = {
 };
 
 export const moduleRegistry: ModuleDefinition[] = [
+  { slug: "bernoulli", titleKey: "modules.bernoulli.title", render: renderBernoulliModule },
   {
     slug: "heat-temperature",
     titleKey: "modules.heatTemperature.title",

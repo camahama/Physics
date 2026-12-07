@@ -185,7 +185,14 @@ function createModuleIcon(slug: string) {
     svg.append(node);
   };
 
-  if (slug === "heat-temperature") {
+  if (slug === "bernoulli") {
+    path("M 12 12 V 59 H 39 V 12", "thermal stroke");
+    line(13, 30, 38, 30, "thermal stroke");
+    path("M 39 48 H 52 L 61 32 H 83", "thermal stroke");
+    circle(61, 32, 6, "thermal bulb");
+    line(61, 32, 64, 28, "thermal stroke");
+    path("M 83 32 Q 90 32 92 43", "thermal wave");
+  } else if (slug === "heat-temperature") {
     // Gas cylinder and thermometer, matching the experiment inside the module.
     path("M 16 18 V 59 H 58 V 18", "thermal stroke");
     rect(18, 29, 38, 7, "thermal piston");

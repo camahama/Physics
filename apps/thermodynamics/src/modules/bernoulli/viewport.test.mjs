@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+const compiled=ts.transpile(readFileSync(new URL('./viewport.ts',import.meta.url),'utf8'),{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022});
+const {fitHeights,heightToY,yToHeight,pixelsPerMetre,heightTicks,venturiColumnLayout}=await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+test('fit handles small, large, negative and coincident elevations',()=>{
+ for(const heights of [[0,.01],[-1000,2500],[100,101],[2,2],[-20,-10]]){
+  const view=fitHeights(heights);assert.ok(view.max>view.min);
+  for(const z of heights){const y=heightToY(z,view);assert.ok(y>85&&y<490);assert.ok(Math.abs(yToHeight(y,view)-z)<1e-8);}
+  const ticks=heightTicks(view);assert.ok(ticks.length>0&&ticks.length<=10);assert.ok(ticks.every(z=>z>=view.min&&z<=view.max));
+ }
+});
+test('rescaling preserves geometry and physical speed in metres',()=>{
+ for(const view of [{min:-3,max:6},fitHeights([-100,200])]){
+  const pixels=heightToY(1,view)-heightToY(4,view);
+  assert.ok(Math.abs(pixels/pixelsPerMetre(view)-3)<1e-10);
+ }
+});
+
+test('small Venturi differences remain visible without changing physical column values',()=>{
+ const levels=[4.48,4.41834,4.48],copy=[...levels];
+ const view=venturiColumnLayout(levels,50,true);
+ assert.equal(view.enlarged,true);assert.ok(Math.abs(view.levels[1]-view.levels[0]-160)<1e-8);
+ assert.deepEqual(levels,copy);assert.equal(view.levels[0],view.levels[2]);
+ for(const h of [[4,4,4],[4,-1,4]]){
+  const v=venturiColumnLayout(h,50,true);assert.equal(v.enlarged,false);assert.ok(v.levels.every(Number.isFinite));
+ }
+});
+
+test('Venturi diameter and column difference share a length scale, also when zoomed',()=>{
+ const levels=[4.48,4.41834,4.48];
+ for(const zoom of [true,false]){
+  const view=venturiColumnLayout(levels,50,zoom,220/.05);
+  const diameterPixels=.05*view.scale;
+  const differencePixels=view.levels[1]-view.levels[0];
+  assert.ok(Math.abs(differencePixels/diameterPixels-(levels[0]-levels[1])/.05)<1e-10);
+ }
+ const capped=venturiColumnLayout([4,3.99999,4],50,true,220/.05);
+ assert.ok(.05*capped.scale<=220);
+});
