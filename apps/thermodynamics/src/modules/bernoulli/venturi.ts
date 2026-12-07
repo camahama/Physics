@@ -16,7 +16,7 @@ export function renderVenturiLab({t, language}: ModuleRenderContext, onPreset:(k
  [[text('Open tank','Öppen tank'),0],[text('Pressurized vessel','Tryckkärl'),2],[text('Siphon','Hävert'),3],['Venturi',1]].forEach(([label,kind])=>{const b=el('button',String(label)) as HTMLButtonElement;b.type='button';b.onclick=()=>onPreset(Number(kind));b.setAttribute('aria-pressed',String(kind===1));presets.append(b);});page.append(presets);
  const layout=el('div','','bf-layout'),controls=el('aside','','bf-controls'),center=el('div');layout.append(controls,center);page.append(layout);
  controls.append(el('h2',text('Venturi apparatus','Venturiuppställning')));
- let flow=3,diameter=60,throat=25,inletPressure=40,density=RHO,columnScale=50,magnify=false;
+ let flow=.8,diameter=60,throat=30,inletPressure=1.5,density=RHO,columnScale=340/(1500/(RHO*G)),magnify=false;
  function slider(label:string,min:number,max:number,step:number,value:number,change:(v:number)=>void){
   const unit:Unit=label.includes('kg/m³')?'kg/m³':label.includes('kPa')?'kPa':label.includes('mm')?'mm':'l/s';
   return quantityControl(controls,label,unit,min,max,step,value,change,draw,language==='sv');
