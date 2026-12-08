@@ -1,7 +1,7 @@
 import { quantityControl } from './quantityControl.js';
 import type { Unit } from './units.js';
-import { fitHeights, heightTicks, heightToY, yToHeight, pixelsPerMetre, type HeightView } from './viewport.js';
-import { bernoulliEquation } from './equations.js';
+import { fitHeights, tankCanvasHeight, heightTicks, heightToY, yToHeight, pixelsPerMetre, type HeightView } from './viewport.js';
+import { bernoulliLaw } from './equations.js';
 import type { ModuleRenderContext } from '../../config/modules.js';
 import { G, RHO, jetAtTime, solve, drainedLevel, type FluidScene } from './model.js';
 import './styles.css';
@@ -17,6 +17,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
  header.append(el('p', text('FLUID LAB · BERNOULLI’S LAW','VÄTSKELABB · BERNOULLIS LAG'), 'eyebrow'), el('h1',text('Follow the flow','Följ flödet'),'module-title'), el('p',text('Build a pipe path. Trade pressure, speed and height.','Bygg en rörledning. Växla mellan tryck, hastighet och höjd.')), back); page.append(header);
  const presets = el('div','','bf-presets'); page.append(presets);
  const viewTools=el('div','','bf-view-tools');viewTools.setAttribute('role','toolbar');viewTools.setAttribute('aria-label',text('Simulation view','Simulationsvy'));
+ const pressureReference=el('strong','','bf-pressure-reference');pressureReference.setAttribute('role','status');viewTools.append(pressureReference);
  const layout=el('div','','bf-layout'), controls=el('aside','','bf-controls'), center=el('div','','bf-main-column'); layout.append(controls,center); page.append(layout);
  const simulation=el('div','','bf-simulation');simulation.append(viewTools);center.append(simulation);
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 900 610'); svg.setAttribute('class','bf-board'); svg.setAttribute('aria-label',text('Fluid system. Select a pipe point to edit it.','Vätskesystem. Välj en rörpunkt för att redigera den.')); simulation.append(svg);
@@ -25,6 +26,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
  const editor=el('div','','bf-editor'); controls.append(editor);
  const results=el('section','','bf-results'); center.append(results);
  const note=el('p',text('Model: incompressible ideal liquid flow with adjustable density, no friction. The level is fixed unless level lowering is enabled. Gas pressure is imposed and held constant, including while draining. Surface speed is neglected; the tank area should be large compared with the pipe area. The pipe is assumed filled and primed; cavitation is not modelled. Height and diameter are physical; horizontal spacing is schematic. The valve is at the outlet; gauges are upstream of it. Animation runs at 0.35× real time; spray follows a horizontal ballistic jet, with width set by continuity and animated speed following the calculated jet velocity.','Modell: inkompressibelt idealflöde med justerbar densitet, utan friktion. Nivån är fast om nivåsänkning inte är aktiverad. Gastrycket är pålagt och hålls konstant, även vid tömning. Ythastigheten försummas; kärlets area bör vara stor jämfört med rörets area. Röret antas vara fyllt; kavitation modelleras inte. Höjd och diameter är fysikaliska; horisontella avstånd är schematiska. Ventilen sitter vid utloppet; mätarna är uppströms. Animationen går i 0,35× verklig tid; strålen följer en horisontell kastbana, med bredd enligt kontinuitetsekvationen och animerad fart enligt strålens beräknade hastighet.'),'bf-note'); const modelDetails=el('details','','bf-model-details');modelDetails.append(el('summary',text('Model and assumptions','Modell och antaganden')),note);center.append(modelDetails);
+ let canvasHeight=610;
  let view:HeightView={min:-3,max:6}; let pipeScale=180;
  let density=RHO;
  let tankArea=1,lowering=false,drainFrame=0,lastDrainTime=0,lastDrainDraw=0,dragging=false;
@@ -102,7 +104,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   editor.append(el('p',siphon?text('Drag the inlet, top bend or outlet. The rim follows the top bend; one diameter applies to the whole tube.','Dra inloppet, övre böjen eller utloppet. Kanten följer övre böjen; samma diameter gäller hela röret.'):text('Drag pipe points vertically. Set each section’s diameter above. Blue outlines mark the selected point.','Dra rörpunkterna i höjdled. Ställ in varje rörsektions diameter ovan. Blå kant markerar vald punkt.'),'bf-note'));draw();
  }
  function space(){scene.stations.forEach((s,i)=>s.x=2.5+3.5*i/(scene.stations.length-1));}
- const X=(x:number)=>70+x*95, Y=(z:number)=>heightToY(z,view);
+ const X=(x:number)=>70+x*95, Y=(z:number)=>heightToY(z,view,canvasHeight);
  const clampHeight=(z:number)=>Math.max(view.min,Math.min(view.max,Math.round(z*100)/100));
  // All animation uses the same slowed clock and current spatial scale.
  const animationScale=0.35;
@@ -110,7 +112,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   node.addEventListener('pointerdown',(event:PointerEvent)=>{
    if(event.button!==0)return;
    event.preventDefault();dragging=true;fixedRim=null;fixedLidTop=null;svg.setPointerCapture(event.pointerId);
-   const move=(e:PointerEvent)=>{const matrix=svg.getScreenCTM();if(!matrix)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());change(clampHeight(yToHeight(pt.y,view)));draw();};
+   const move=(e:PointerEvent)=>{const matrix=svg.getScreenCTM();if(!matrix)return;const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());change(clampHeight(yToHeight(pt.y,view,canvasHeight)));draw();};
    const up=(e:PointerEvent)=>{dragging=false;if(lowering)freezeVessel();svg.removeEventListener('pointermove',move);svg.removeEventListener('pointerup',up);svg.removeEventListener('pointercancel',up);if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);render();};
    svg.addEventListener('pointermove',move);svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
   });
@@ -138,7 +140,10 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   drainFrame=requestAnimationFrame(drainTick);
  }
  function draw(){
-  svg.replaceChildren(); const r=solve(scene,density); const valid=!r.dry && (scene.valve ? r.head>scene.stations.at(-1)!.z : true);
+  svg.setAttribute('viewBox',`0 0 900 ${canvasHeight}`);
+  svg.replaceChildren(); const pressureOffset=absolute?101.325:0;
+  pressureReference.textContent=absolute?text('ABSOLUTE PRESSURE · atmosphere = 101.325 kPa','ABSOLUTTRYCK · atmosfär = 101,325 kPa'):text('GAUGE PRESSURE · atmosphere = 0 kPa','ÖVERTRYCK · atmosfär = 0 kPa');
+  const r=solve(scene,density); const valid=!r.dry && (scene.valve ? r.head>scene.stations.at(-1)!.z : true);
   editor.querySelectorAll<HTMLElement>('[data-section-velocity]').forEach(label=>{const speed=r.points[Number(label.dataset.sectionVelocity)].speed;label.textContent=`v = ${valid?speed.toFixed(2):'—'} m/s`;});
   const shape=(tag:string,attrs:Record<string,string|number>,label?:string)=>{const n=document.createElementNS(svg.namespaceURI,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));if(label)n.textContent=label;svg.append(n);return n;};
   for(const z of heightTicks(view)){shape('line',{x1:55,y1:Y(z),x2:850,y2:Y(z),stroke:z===0?'#99afb9':'#dce6e9','stroke-dasharray':z===0?'none':'3 6'});shape('text',{x:18,y:Y(z)+5,fill:'#677b84','font-size':14},`${z} m`);}
@@ -158,7 +163,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
    h.addEventListener('keydown',(e:KeyboardEvent)=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();change(scene[kind]+(e.key==='ArrowUp'?.1:-.1));draw();const replacement=svg.querySelectorAll('.bf-vessel-handle')[kind==='level'?0:1] as SVGElement;replacement?.focus();}});
   };
   vesselHandle('level',text('Surface','Yta'),'#1986ad');vesselHandle('bottom',text('Bottom','Botten'),'#345461');
-  shape('text',{x:100,y:28,fill:'#345461','font-size':15},scene.closed?`${scene.pressure} kPa ${text('gauge','övertryck')}`:text('Open · atmosphere','Öppen · atmosfär'));
+  shape('text',{x:100,y:28,fill:'#345461','font-size':15},scene.closed?`${(scene.pressure+pressureOffset).toFixed(2)} kPa ${absolute?text('absolute','absolut'):text('gauge','övertryck')}`:`${text('Open tank','Öppen tank')} · ${absolute?text('Absolute pressure','Absoluttryck'):text('Gauge pressure','Övertryck')}: ${pressureOffset} kPa`);
   const pts=scene.stations;
   const start={x:siphon?pts[0].x:2.05,z:siphon?pts[0].z-.3:pts[0].z,diameter:pts[0].diameter};
   if(siphon){
@@ -171,10 +176,10 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
    const width=inlet.diameter*pipeScale;
    shape('path',{d:path,fill:'none',stroke:'#45616d','stroke-width':width+6,'stroke-linecap':'butt','stroke-linejoin':'round'});
    shape('path',{d:path,fill:'none',stroke:'#b9e8f4','stroke-width':width,'stroke-linecap':'butt','stroke-linejoin':'round'});
-   if(r.flow>0){const trace=shape('path',{d:path,class:'bf-flow',fill:'none',stroke:'#1681ac','stroke-width':4,'stroke-linecap':'round','stroke-dasharray':'1 24','pointer-events':'none'});trace.setAttribute('style',`animation-duration:${25/(pixelsPerMetre(view)*animationScale*r.points[0].speed)}s;animation-delay:${-performance.now()/1000}s`);}
+   if(r.flow>0){const trace=shape('path',{d:path,class:'bf-flow',fill:'none',stroke:'#1681ac','stroke-width':4,'stroke-linecap':'round','stroke-dasharray':'1 24','pointer-events':'none'});trace.setAttribute('style',`animation-duration:${25/(pixelsPerMetre(view,canvasHeight)*animationScale*r.points[0].speed)}s;animation-delay:${-performance.now()/1000}s`);}
    [[left-58,(Y(inlet.z)+top+radius)/2],[right+58,(top+radius+end-elbow)/2],[(right+elbow+X(outlet.x))/2,end+28]].forEach(([x,y])=>shape('text',{x,y,'text-anchor':'middle',fill:'#1979a4','font-size':13,'pointer-events':'none',stroke:'#fbfdfc','stroke-width':4,'paint-order':'stroke'},`v = ${valid?r.points[0].speed.toFixed(2):'—'} m/s`));
   }else{
-  [start,...pts].slice(0,-1).forEach((a,i)=>{const b=pts[i];const width=pts[i].diameter*pipeScale;shape('line',{x1:X(a.x),y1:Y(a.z),x2:X(b.x),y2:Y(b.z),stroke:'#45616d','stroke-width':width+6,'stroke-linecap':'round'});shape('line',{x1:X(a.x),y1:Y(a.z),x2:X(b.x),y2:Y(b.z),stroke:'#b9e8f4','stroke-width':width,'stroke-linecap':'round'});if(r.flow>0){const trace=shape('path',{d:`M${X(a.x)} ${Y(a.z)} L${X(b.x)} ${Y(b.z)}`,class:'bf-flow',fill:'none',stroke:'#1681ac','stroke-width':5,'stroke-linecap':'round','stroke-dasharray':'1 24','pointer-events':'none'});trace.setAttribute('style',`animation-duration:${25/(pixelsPerMetre(view)*animationScale*r.points[i].speed)}s;animation-delay:${-performance.now()/1000}s`);}});
+  [start,...pts].slice(0,-1).forEach((a,i)=>{const b=pts[i];const width=pts[i].diameter*pipeScale;shape('line',{x1:X(a.x),y1:Y(a.z),x2:X(b.x),y2:Y(b.z),stroke:'#45616d','stroke-width':width+6,'stroke-linecap':'round'});shape('line',{x1:X(a.x),y1:Y(a.z),x2:X(b.x),y2:Y(b.z),stroke:'#b9e8f4','stroke-width':width,'stroke-linecap':'round'});if(r.flow>0){const trace=shape('path',{d:`M${X(a.x)} ${Y(a.z)} L${X(b.x)} ${Y(b.z)}`,class:'bf-flow',fill:'none',stroke:'#1681ac','stroke-width':5,'stroke-linecap':'round','stroke-dasharray':'1 24','pointer-events':'none'});trace.setAttribute('style',`animation-duration:${25/(pixelsPerMetre(view,canvasHeight)*animationScale*r.points[i].speed)}s;animation-delay:${-performance.now()/1000}s`);}});
   [start,...pts].slice(0,-1).forEach((a,i)=>{
    const b=pts[i];
    shape('text',{x:(X(a.x)+X(b.x))/2,y:(Y(a.z)+Y(b.z))/2+28,'text-anchor':'middle',fill:'#1979a4','font-size':13,'pointer-events':'none',stroke:'#fbfdfc','stroke-width':4,'paint-order':'stroke'},`v = ${valid?r.points[i].speed.toFixed(2):'—'} m/s`);
@@ -184,11 +189,11 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   if(r.flow>0){
    const speed=r.points.at(-1)!.speed;
    // Horizontal outlet: x = vt, downward displacement = gt²/2.
-   const flight=Math.min((885-X(last.x))/(pixelsPerMetre(view)*speed),Math.sqrt(2*(575-Y(last.z))/(pixelsPerMetre(view)*G)));
+   const flight=Math.min((885-X(last.x))/(pixelsPerMetre(view,canvasHeight)*speed),Math.sqrt(2*(canvasHeight-35-Y(last.z))/(pixelsPerMetre(view,canvasHeight)*G)));
    const samples=Array.from({length:41},(_,i)=>{
     const time=flight*i/40;const jet=jetAtTime(speed,last.diameter,time);
     const nx=-G*time/jet.speed, ny=speed/jet.speed;
-    return {x:X(last.x)+pixelsPerMetre(view)*jet.x,y:Y(last.z)+pixelsPerMetre(view)*jet.fall,nx,ny,width:jet.diameter*pipeScale};
+    return {x:X(last.x)+pixelsPerMetre(view,canvasHeight)*jet.x,y:Y(last.z)+pixelsPerMetre(view,canvasHeight)*jet.fall,nx,ny,width:jet.diameter*pipeScale};
    });
    // Use the same diameter magnification as the pipe. Continuity narrows the jet
    // as gravity accelerates it: A(t) v(t) = Q.
@@ -219,18 +224,33 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
    shape('text',{x:X(p.x),y:Y(p.z)+5,'text-anchor':'middle',fill:i===selected?'white':'#1979a4','font-size':13,'pointer-events':'none'},String(i+1));
    n.addEventListener('keydown',(event:KeyboardEvent)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selected=i;render();}});
    verticalDrag(n,z=>movePoint(i,z));
-   if(gauges&&valid)shape('text',{x:X(p.x),y:Y(p.z)-33,'text-anchor':'middle',fill:'#345461','font-size':14},`${(p.pressure+(absolute?101.325:0)).toFixed(1)} kPa`);
+   if(gauges&&valid)shape('text',{x:X(p.x),y:Y(p.z)-33,'text-anchor':'middle',fill:'#345461','font-size':14},`${(p.pressure+pressureOffset).toFixed(1)} kPa`);
   });
-  if(flowMeter)shape('text',{x:490,y:592,fill:'#1979a4','font-size':19},`Q = ${valid?(r.flow*1000).toFixed(3):'—'} l/s`);
+  if(flowMeter)shape('text',{x:490,y:canvasHeight-18,fill:'#1979a4','font-size':19},`Q = ${valid?(r.flow*1000).toFixed(3):'—'} l/s`);
   status.textContent=r.dry?text('The inlet must be between the vessel bottom and liquid surface. Move point 1 or a vessel handle.','Inloppet måste ligga mellan botten och vätskeytan. Flytta punkt 1 eller behållarens handtag.'):!scene.valve?text('Valve closed: hydrostatic pressure, zero flow.','Stängd ventil: hydrostatiskt tryck, inget flöde.'):r.blocked?text('Insufficient driving pressure to reach the outlet. Lower it or increase pressure / liquid level.','Otillräckligt drivande tryck för att nå utloppet. Sänk det eller öka trycket / vätskenivån.'):!scene.closed&&scene.stations.some(p=>p.z>scene.level)?text('Primed siphon: pressure at the crest is below atmospheric pressure. The drop from the liquid surface to the outlet drives the flow.','Fylld hävert: trycket vid krönet är lägre än atmosfärstrycket. Höjdskillnaden från vätskeytan till utloppet driver flödet.'):text('Steady ideal flow · select a point to explore its energy.','Stationärt idealflöde · välj en punkt för att undersöka dess energi.');
   warning.hidden=!r.cavitation;
   warning.textContent=r.cavitation?text('Cavitation warning: calculated pressure falls below the water-at-20 °C vapour-pressure reference (2.34 kPa absolute). Vapour bubbles may form, so the results may not be reliable. Ideal flow and animation are still shown.','Varning för kavitation: beräknat tryck understiger ångtrycksreferensen för vatten vid 20 °C (2,34 kPa absolut). Ångbubblor kan bildas, så resultaten kan vara otillförlitliga. Idealflöde och animation visas fortfarande.'):'';
   const comparisonOpen=results.querySelector<HTMLDetailsElement>('.bf-energy-details')?.open??false;
-  results.replaceChildren(el('h2',text('Where does the energy go?','Vart tar energin vägen?')),bernoulliEquation(sv));
-  const table=document.createElement('table');const thead=table.createTHead();const row=thead.insertRow();[text('Point','Punkt'),text('Height / m','Höjd / m'),text('Static / kPa','Statiskt / kPa'),text('Dynamic / kPa','Dynamiskt / kPa'),text('Potential / kPa','Potentiellt / kPa'),text('Sum / kPa','Summa / kPa'),text('Speed / m/s','Fart / m/s')].forEach(s=>{const th=document.createElement('th');th.textContent=s;row.append(th);});
-  const body=table.createTBody();r.points.forEach((p,i)=>{const tr=body.insertRow();if(i===selected)tr.className='bf-selected';[String(i+1),p.z.toFixed(2),valid?p.pressure.toFixed(2):'—',valid?(p.kinetic*density*G/1000).toFixed(2):'—',(p.z*density*G/1000).toFixed(2),valid?(r.head*density*G/1000).toFixed(2):'—',valid?p.speed.toFixed(2):'—'].forEach(s=>tr.insertCell().textContent=s);});results.append(table);
+  const resultRow=el('div','','bf-result-row');
+  results.replaceChildren(resultRow);
+  const table=document.createElement('table');const thead=table.createTHead();const row=thead.insertRow();[text('Point','Punkt'),text('Height / m','Höjd / m'),absolute?text('Static (abs.) / kPa','Statiskt (abs.) / kPa'):text('Static (gauge) / kPa','Statiskt (övertryck) / kPa'),text('Dynamic / kPa','Dynamiskt / kPa'),text('Potential / kPa','Potentiellt / kPa'),absolute?text('Sum (abs.) / kPa','Summa (abs.) / kPa'):text('Sum (gauge) / kPa','Summa (övertryck) / kPa'),text('Speed / m/s','Fart / m/s')].forEach(s=>{const th=document.createElement('th');th.textContent=s;row.append(th);});
+  const body=table.createTBody();r.points.forEach((p,i)=>{const tr=body.insertRow();if(i===selected)tr.className='bf-selected';[String(i+1),p.z.toFixed(2),valid?(p.pressure+pressureOffset).toFixed(2):'—',valid?(p.kinetic*density*G/1000).toFixed(2):'—',(p.z*density*G/1000).toFixed(2),valid?(r.head*density*G/1000+pressureOffset).toFixed(2):'—',valid?p.speed.toFixed(2):'—'].forEach(s=>tr.insertCell().textContent=s);});const tableWrap=el('div','','bf-result-table');tableWrap.append(table);resultRow.append(tableWrap,bernoulliLaw(sv));
   if(!valid)return;
-  const p=r.points[selected];const bars=el('div','','bf-bars');[[text('Static','Statiskt'),p.pressure,'#b77935'],[text('Dynamic','Dynamiskt'),p.kinetic*density*G/1000,'#268eb8'],[text('Potential','Potentiellt'),p.z*density*G/1000,'#75894e']].forEach(([label,value,color])=>{const row=el('div','','bf-bar-row');row.append(el('span',`${label} ${Number(value).toFixed(2)} kPa`));const bar=el('div','','bf-bar');bar.style.width=`${Math.min(100,Math.abs(Number(value))/Math.max(Math.abs(p.pressure),p.kinetic*density*G/1000,Math.abs(p.z*density*G/1000),1)*100)}%`;bar.style.background=String(color);row.append(bar);bars.append(row);});const energyDetails=el('details','','bf-energy-details') as HTMLDetailsElement;energyDetails.open=comparisonOpen;energyDetails.append(el('summary',text('Compare pressure contributions','Jämför tryckbidragen')),el('p',text('Static pressure p · dynamic pressure ½ρv² · potential pressure ρgz (kPa). Static pressure uses gauge pressure; potential pressure is zero at z = 0. Bar lengths show magnitudes.','Statiskt tryck p · dynamiskt tryck ½ρv² · potentiellt tryck ρgz (kPa). Statiskt tryck anges som övertryck; potentiellt tryck är noll vid z = 0. Stapellängder visar belopp.')),bars);results.append(energyDetails);
+  const p=r.points[selected];const bars=el('div','','bf-bars');[[text('Static','Statiskt'),p.pressure+pressureOffset,'#b77935'],[text('Dynamic','Dynamiskt'),p.kinetic*density*G/1000,'#268eb8'],[text('Potential','Potentiellt'),p.z*density*G/1000,'#75894e']].forEach(([label,value,color])=>{const row=el('div','','bf-bar-row');row.append(el('span',`${label} ${Number(value).toFixed(2)} kPa`));const bar=el('div','','bf-bar');bar.style.width=`${Math.min(100,Math.abs(Number(value))/Math.max(Math.abs(p.pressure+pressureOffset),p.kinetic*density*G/1000,Math.abs(p.z*density*G/1000),1)*100)}%`;bar.style.background=String(color);row.append(bar);bars.append(row);});const energyDetails=el('details','','bf-energy-details') as HTMLDetailsElement;energyDetails.open=comparisonOpen;energyDetails.append(el('summary',text('Compare pressure contributions','Jämför tryckbidragen')),el('p',text('Static pressure p · dynamic pressure ½ρv² · potential pressure ρgz (kPa). The pressure reference follows the absolute-pressure setting; potential pressure is zero at z = 0. Bar lengths show magnitudes.','Statiskt tryck p · dynamiskt tryck ½ρv² · potentiellt tryck ρgz (kPa). Tryckreferensen följer inställningen för absoluttryck; potentiellt tryck är noll vid z = 0. Stapellängder visar belopp.')),bars);results.append(energyDetails);
  }
+ const resizeAbort=new AbortController();
+ const fitCanvas=()=>{
+  if(!root.isConnected||!page.isConnected||dragging)return;
+  const bounds=simulation.getBoundingClientRect();
+  const next=tankCanvasHeight(bounds.width,window.innerHeight,bounds.top,results.getBoundingClientRect().height);
+  if(Math.abs(next-canvasHeight)>.5){canvasHeight=next;draw();}
+ };
+ const resizeObserver=new ResizeObserver(fitCanvas);resizeObserver.observe(simulation);resizeObserver.observe(results);
+ window.addEventListener('resize',fitCanvas,{signal:resizeAbort.signal});
+ requestAnimationFrame(()=>{
+  if(!root.parentElement)return;
+  const removalObserver=new MutationObserver(()=>{if(!root.isConnected){resizeObserver.disconnect();resizeAbort.abort();removalObserver.disconnect();}});
+  removalObserver.observe(root.parentElement,{childList:true});fitCanvas();
+ });
  preset(0); return root;
 }

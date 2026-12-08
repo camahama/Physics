@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 const compiled=ts.transpile(readFileSync(new URL('./viewport.ts',import.meta.url),'utf8'),{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022});
-const {fitHeights,heightToY,yToHeight,pixelsPerMetre,heightTicks,venturiColumnLayout}=await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const {fitHeights,heightToY,yToHeight,pixelsPerMetre,heightTicks,venturiColumnLayout,tankCanvasHeight}=await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 test('fit handles small, large, negative and coincident elevations',()=>{
  for(const heights of [[0,.01],[-1000,2500],[100,101],[2,2],[-20,-10]]){
   const view=fitHeights(heights);assert.ok(view.max>view.min);
@@ -38,4 +38,14 @@ test('Venturi diameter and column difference share a length scale, also when zoo
  }
  const capped=venturiColumnLayout([4,3.99999,4],50,true,220/.05);
  assert.ok(.05*capped.scale<=220);
+});
+
+test('tank canvas balances diagram height with partially visible results',()=>{
+ const wide=tankCanvasHeight(1600,1200,200,200);assert.ok(wide>350&&wide<500);
+ const classic=tankCanvasHeight(700,768,150,200);assert.ok(classic>450&&classic<=610);
+ const view={min:-3,max:6};
+ for(const height of [wide,classic,610]){
+  for(const z of [-3,0,4,6])assert.ok(Math.abs(yToHeight(heightToY(z,view,height),view,height)-z)<1e-8);
+  assert.ok(Math.abs((heightToY(1,view,height)-heightToY(4,view,height))/pixelsPerMetre(view,height)-3)<1e-8);
+ }
 });

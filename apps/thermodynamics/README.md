@@ -26,8 +26,9 @@ This first version supports a single filled, primed pipe path from a large,
 fixed-level reservoir. It assumes steady inviscid incompressible water flow.
 Horizontal spacing is schematic. The outlet speed follows Torricelli's law with
 an additional gas-pressure head; continuity determines local speed and Bernoulli
-provides local static pressure. The energy table always uses static gauge pressure,
-including when instruments display absolute pressure. Unreachable outlets and dry
+provides local static pressure. The absolute-pressure setting applies to gauges, the energy table, pressure
+bars and their summed pressure. A prominent reference label and table headers
+identify the selected mode. Unreachable outlets and dry
 inlets suppress energy results. Cavitation does not cut off the ideal flow. An advisory warning appears when
 calculated absolute pressure falls below 2.34 kPa (water at approximately 20 °C),
 using standard atmospheric pressure of 101.325 kPa. Results and animations remain visible. The siphon preset has a submerged inlet, a crest above
@@ -67,8 +68,8 @@ Pressurized vessel is sealed and exposes the gas-pressure control. There is no
 sealed-vessel toggle.
 
 All energy displays use pressures in kPa: static p, dynamic ½ρv² and potential
-ρgz. Their sum is constant along an ideal streamline. Static pressure in the
-energy tables is gauge pressure, even when instrument readings are absolute;
+ρgz. Their sum is constant along an ideal streamline. Static pressure and the sum in the
+energy tables follow the selected gauge/absolute reference;
 potential pressure is referenced to z = 0. Venturi controls use upstream static
 pressure in kPa; column height differences illustrate Δp = ρgΔh. The internal
 solver may retain equivalent height-based quantities for computation.
@@ -137,3 +138,9 @@ left controls remain alongside both. The layout uses compact spacing and a
 viewport-relative diagram height for 4:3 screens. Longer assumptions, pressure
 comparison bars and secondary Venturi equations are expandable. The entire page scrolls together; the controls have no separate scrolling or
 sticky positioning. Narrow screens use a single column.
+
+Tank diagrams adapt their SVG drawing height to the viewport and the measured
+results area, reserving room for the table and framed Bernoulli equation. The
+vertical coordinate mapping, pointer conversion, flow markers and ballistic jet
+all use that drawing height; the SVG is not stretched and physical inputs are
+unchanged. The full-width page and single page scrolling are retained.

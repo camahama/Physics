@@ -1,8 +1,13 @@
 export type HeightView = { min: number; max: number };
-const TOP = 85, BOTTOM = 490;
-export const pixelsPerMetre = (view: HeightView) => (BOTTOM - TOP) / (view.max - view.min);
-export const heightToY = (height: number, view: HeightView) => BOTTOM - (height - view.min) * pixelsPerMetre(view);
-export const yToHeight = (y: number, view: HeightView) => view.min + (BOTTOM - y) / pixelsPerMetre(view);
+const top = (canvasHeight: number) => Math.max(55, canvasHeight * 85 / 610);
+const bottom = (canvasHeight: number) => canvasHeight * 490 / 610;
+export const pixelsPerMetre = (view: HeightView, canvasHeight = 610) => (bottom(canvasHeight) - top(canvasHeight)) / (view.max - view.min);
+export const heightToY = (height: number, view: HeightView, canvasHeight = 610) => bottom(canvasHeight) - (height - view.min) * pixelsPerMetre(view, canvasHeight);
+export const yToHeight = (y: number, view: HeightView, canvasHeight = 610) => view.min + (bottom(canvasHeight) - y) / pixelsPerMetre(view, canvasHeight);
+export function tankCanvasHeight(width: number, screenHeight: number, simulationTop: number, resultsHeight: number) {
+  const available = Math.max(300, Math.min(screenHeight * .58, screenHeight - simulationTop - Math.min(resultsHeight, 80) - 60));
+  return Math.max(260, Math.min(610, available * 900 / Math.max(width, 1)));
+}
 export function fitHeights(heights: number[]): HeightView {
   const min = Math.min(...heights), max = Math.max(...heights);
   const span = Math.max(max - min, .5);

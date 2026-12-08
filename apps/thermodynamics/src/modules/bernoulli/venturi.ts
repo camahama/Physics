@@ -1,7 +1,7 @@
 import { quantityControl } from './quantityControl.js';
 import type { Unit } from './units.js';
 import { venturiColumnLayout } from './viewport.js';
-import { bernoulliEquation, venturiEquations } from './equations.js';
+import { bernoulliLaw, venturiEquations } from './equations.js';
 import type { ModuleRenderContext } from '../../config/modules.js';
 import { G, RHO, solveVenturi } from './model.js';
 
@@ -105,11 +105,11 @@ export function renderVenturiLab({t, language}: ModuleRenderContext, onPreset:(k
   warning.hidden=!r.suction&&!r.cavitation;
   warning.textContent=r.cavitation?text('Cavitation warning: pressure falls below the water-at-20 °C vapour-pressure reference. Results may not be reliable; ideal flow is still shown.','Varning för kavitation: trycket understiger ångtrycksreferensen för vatten vid 20 °C. Resultaten kan vara otillförlitliga; idealflödet visas fortfarande.'):r.suction?text('The predicted throat pressure is below atmosphere. An open pressure tube would admit air, so the shown ideal full-pipe results may not be reliable. Reduce flow, widen the throat, or increase upstream pressure.','Beräknat halstryck är lägre än atmosfärstrycket. Ett öppet tryckrör skulle släppa in luft, så de visade idealresultaten kan vara otillförlitliga. Minska flödet, vidga halsen eller öka trycket uppströms.'):'';
   const explanationOpen=results.querySelector<HTMLDetailsElement>('.bf-energy-details')?.open??false;
-  results.replaceChildren(el('h2',text('Static and dynamic pressure','Statiskt och dynamiskt tryck')),bernoulliEquation(language==='sv'));
+  results.replaceChildren(el('h2',text('Static and dynamic pressure','Statiskt och dynamiskt tryck')));
   results.append(el('p',`ρ = ${density} kg/m³ · Δh = ${r.deltaHead.toFixed(4)} m · Δp = ${(r.deltaHead*density*G/1000).toFixed(2)} kPa`));
 
   const table=document.createElement('table');const row=table.createTHead().insertRow();[text('Point','Punkt'),text('Height / m','Höjd / m'),'d / mm','v / (m/s)',text('Static / kPa','Statiskt / kPa'),text('Dynamic / kPa','Dynamiskt / kPa'),text('Potential / kPa','Potentiellt / kPa'),text('Sum / kPa','Summa / kPa')].forEach(label=>{const th=document.createElement('th');th.textContent=label;row.append(th);});
-  const body=table.createTBody();r.points.forEach((p,i)=>{const row=body.insertRow();[String(i+1),'0.00',(p.diameter*1000).toFixed(0),p.speed.toFixed(2),p.pressure.toFixed(2),(p.kinetic*density*G/1000).toFixed(2),'0.00',(r.head*density*G/1000).toFixed(2)].forEach(value=>row.insertCell().textContent=value);});results.append(table);
+  const body=table.createTBody();r.points.forEach((p,i)=>{const row=body.insertRow();[String(i+1),'0.00',(p.diameter*1000).toFixed(0),p.speed.toFixed(2),p.pressure.toFixed(2),(p.kinetic*density*G/1000).toFixed(2),'0.00',(r.head*density*G/1000).toFixed(2)].forEach(value=>row.insertCell().textContent=value);});const resultRow=el('div','','bf-result-row'),tableWrap=el('div','','bf-result-table');tableWrap.append(table);resultRow.append(tableWrap,bernoulliLaw(language==='sv'));results.append(resultRow);
   const explanation=el('details','','bf-energy-details') as HTMLDetailsElement;explanation.open=explanationOpen;explanation.append(el('summary',text('Equations and interpretation','Ekvationer och tolkning')),venturiEquations(language==='sv'),el('p',text('Static pressure is gauge pressure; potential pressure is zero along the horizontal tube axis (z = 0).','Statiskt tryck anges som övertryck; potentiellt tryck är noll längs den horisontella röraxeln (z = 0).')));results.append(explanation);
  }
  draw();return page;

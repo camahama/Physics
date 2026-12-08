@@ -32,3 +32,12 @@ export function venturiEquations(swedish: boolean): HTMLElement {
   );
   return group;
 }
+
+export function bernoulliLaw(swedish: boolean): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'bf-law';
+  const heading = document.createElement('h2');
+  heading.textContent = swedish ? 'Bernoullis lag' : 'Bernoulli’s law';
+  section.append(heading, bernoulliEquation(swedish));
+  return section;
+}

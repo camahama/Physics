@@ -6,7 +6,7 @@
 .bf-layout{display:grid;grid-template-columns:235px minmax(0,1fr);gap:1.5rem}.bf-controls{background:#f2f6f6;border:1px solid #dce5e5;border-radius:14px;padding:1rem}
 .bf-controls h2{font-size:1.05rem;margin:.5rem 0 1rem}.bf-controls button{margin:.3rem 0;width:100%}.bf-field{display:grid;gap:.4rem;font-size:.88rem;margin:1rem 0}.bf-field input{width:100%;accent-color:#1979a4}.bf-check{display:flex;align-items:center;gap:.4rem;font-size:.9rem;margin:.8rem 0}.bf-check input{accent-color:#1979a4}
 .bf-board{width:100%;background:#fbfdfc;border:1px solid #dce5e5;border-radius:14px;touch-action:none;user-select:none}.bf-board [role=button]{cursor:ns-resize}.bf-board [role=button]:focus{stroke:#ba6230;stroke-width:5}
-.bf-status{padding:1rem;background:#edf4f6;border-radius:10px;line-height:1.5}.bf-note{font-size:.83rem;color:#596c73;line-height:1.6}.bf-results{margin-top:1.5rem;overflow-x:auto}.bf-results h2{margin-bottom:.5rem}.bf-equation{font-size:1.5rem;color:#216b8a}.bf-results table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.bf-results th,.bf-results td{text-align:right;padding:.7rem;border-bottom:1px solid #dce5e5}.bf-results th{font-size:.85rem}.bf-selected{background:#e7f3f8}.bf-bars{display:grid;gap:.7rem;margin:1.2rem 0;max-width:620px}.bf-bar-row{display:grid;grid-template-columns:165px 1fr;align-items:center;font-size:.9rem}.bf-bar{height:16px;border-radius:3px;min-width:1px}
+.bf-status{padding:1rem;background:#edf4f6;border-radius:10px;line-height:1.5}.bf-note{font-size:.83rem;color:#596c73;line-height:1.6}.bf-results{margin-top:1.5rem;overflow-x:auto}.bf-results h2{margin-bottom:.5rem}.bf-equation{font-size:1.5rem;color:#216b8a}.bf-results table{width:auto;border-collapse:collapse;font-variant-numeric:tabular-nums}.bf-results th,.bf-results td{text-align:right;padding:.7rem;border-bottom:1px solid #dce5e5}.bf-results th{font-size:.85rem}.bf-selected{background:#e7f3f8}.bf-bars{display:grid;gap:.7rem;margin:1.2rem 0;max-width:620px}.bf-bar-row{display:grid;grid-template-columns:165px 1fr;align-items:center;font-size:.9rem}.bf-bar{height:16px;border-radius:3px;min-width:1px}
 .bf-flow{animation:bf-stream 1.3s linear infinite}@keyframes bf-stream{to{stroke-dashoffset:-25}}@media(prefers-reduced-motion:reduce){.bf-flow{animation:none}}@media(max-width:760px){.bernoulli.page-shell{padding:.5rem}.bf-layout{grid-template-columns:1fr}.bf-editor{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}.bf-editor h2,.bf-editor .bf-note{grid-column:1/-1}.bf-board{min-height:280px}.bf-results th,.bf-results td{padding:.5rem}}
 
 .bf-vessel-handle{cursor:ns-resize;outline:none}.bf-vessel-handle:focus rect{stroke:#ba6230;stroke-width:3}.bf-vessel-handle:hover rect{fill:#e9f7fc}
@@ -101,3 +101,29 @@ math.bf-equation{margin:1rem 0;text-align:left;overflow-x:auto;padding:.4rem 0}
 .bf-toggle input:focus-visible{outline:3px solid #c79743;outline-offset:3px}
 .bf-toggle-state{font-size:.8rem;color:#516168}
 @media(prefers-reduced-motion:reduce){.bf-toggle input::before{transition:none}}
+
+.bf-pressure-reference{margin-right:auto;font-size:.8rem;color:#245a72;background:#e1eff5;border:1px solid #bdd5e0;border-radius:6px;padding:.35rem .5rem;letter-spacing:.015em}
+
+.bf-results table{table-layout:auto;margin-right:auto}.bf-results th,.bf-results td{padding:.4rem .65rem}.bf-results th{white-space:nowrap}
+
+.bf-result-row{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 2rem}.bf-result-table{flex:0 0 auto;max-width:100%;overflow-x:auto}.bf-result-row>math.bf-equation{flex:0 0 auto;max-width:100%;margin:.5rem 0}
+
+.bf-law{flex:0 0 auto;max-width:100%}.bf-law h2{color:#245a72;font-size:1.15rem;margin:0 0 .6rem}.bf-results .bf-law math.bf-equation{font-size:1.65rem;margin:.5rem 0;max-width:100%}
+
+.bf-result-row { column-gap: 1.5rem; }
+.bf-law {
+  flex: 1 1 23rem;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  border: 1px solid #bdd1dc;
+  border-radius: 12px;
+  background: #f0f7fa;
+  padding: 1.2rem 1.5rem;
+  margin: .5rem auto;
+  max-width: 36rem;
+}
+.bf-law h2 { margin: 0 0 .65rem; }
+.bf-results .bf-law math.bf-equation { text-align: center; margin: .3rem 0; }
