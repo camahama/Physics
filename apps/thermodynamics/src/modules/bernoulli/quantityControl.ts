@@ -1,6 +1,6 @@
 import { parseQuantity, type Unit } from './units.js';
 
-export function quantityControl(parent:HTMLElement,label:string,unit:Unit,min:number,max:number,step:number,value:number,onChange:(value:number)=>void,redraw:()=>void,swedish:boolean){
+export function quantityControl(parent:HTMLElement,label:string,unit:Unit,min:number,max:number,step:number,value:number,onChange:(value:number)=>void,redraw:()=>void,swedish:boolean,positiveUnbounded=false){
  const wrapper=document.createElement('div');wrapper.className='bf-field';
  const title=document.createElement('span');title.textContent=label;
  const display=document.createElement('button');display.type='button';display.className='bf-value';
@@ -15,8 +15,8 @@ export function quantityControl(parent:HTMLElement,label:string,unit:Unit,min:nu
  const commit=()=>{
   if(!editing)return;
   const next=parseQuantity(edit.value,unit);
-  if(next===null||next<Number(input.min)||next>Number(input.max)){
-   error.textContent=swedish?`Ange ett värde mellan ${input.min} och ${input.max} ${unit}, med en kompatibel enhet.`:`Enter a value between ${input.min} and ${input.max} ${unit}, with a compatible unit.`;
+  if(next===null||(positiveUnbounded?next<=0:next<Number(input.min)||next>Number(input.max))){
+   error.textContent=positiveUnbounded?(swedish?'Ange en positiv densitet med en kompatibel enhet.':'Enter a positive density with a compatible unit.'):swedish?`Ange ett värde mellan ${input.min} och ${input.max} ${unit}, med en kompatibel enhet.`:`Enter a value between ${input.min} and ${input.max} ${unit}, with a compatible unit.`;
    edit.setAttribute('aria-invalid','true');return;
   }
   edit.removeAttribute('aria-invalid');update(next);finish();onChange(next);redraw();

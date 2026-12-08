@@ -33,7 +33,7 @@ type PresetType = "square" | "stirling";
 type PressureUnit = "atm" | "Pa" | "hPa" | "kPa";
 type VolumeUnit = "l" | "m3";
 type TemperatureUnit = "K" | "C";
-type GasType = "He" | "H2" | "N2" | "air" | "CO2";
+type GasType = "He" | "Ar" | "H2" | "N2" | "air";
 type Point = { x: number; y: number };
 type ProcessEndpoint = "start" | "end";
 type EndpointRef = { processId: string; endpoint: ProcessEndpoint };
@@ -71,7 +71,7 @@ const presetTypes: PresetType[] = ["square", "stirling"];
 const pressureUnits: PressureUnit[] = ["atm", "Pa", "hPa", "kPa"];
 const volumeUnits: VolumeUnit[] = ["l", "m3"];
 const temperatureUnits: TemperatureUnit[] = ["K", "C"];
-const gasTypes: GasType[] = ["He", "H2", "N2", "air", "CO2"];
+const gasTypes: GasType[] = ["He", "Ar", "H2", "N2", "air"];
 const gasProperties: Record<GasType, {
   degreesOfFreedom: number;
   gamma: number;
@@ -79,10 +79,10 @@ const gasProperties: Record<GasType, {
   constantDofRangeK: { low: number; high: number } | null;
 }> = {
   He: { degreesOfFreedom: 3, gamma: 5 / 3, molarMassKgPerMol: 0.004002602, constantDofRangeK: null },
+  Ar: { degreesOfFreedom: 3, gamma: 5 / 3, molarMassKgPerMol: 0.039948, constantDofRangeK: null },
   H2: { degreesOfFreedom: 5, gamma: 7 / 5, molarMassKgPerMol: 0.00201588, constantDofRangeK: { low: 80, high: 1500 } },
   N2: { degreesOfFreedom: 5, gamma: 7 / 5, molarMassKgPerMol: 0.0280134, constantDofRangeK: { low: 100, high: 1000 } },
   air: { degreesOfFreedom: 5, gamma: 7 / 5, molarMassKgPerMol: 0.0289652, constantDofRangeK: { low: 100, high: 1000 } },
-  CO2: { degreesOfFreedom: 5, gamma: 7 / 5, molarMassKgPerMol: 0.0440095, constantDofRangeK: { low: 200, high: 700 } },
 };
 
 const state = {
@@ -207,8 +207,22 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
     eraseButton.textContent = t("modules.processBuilder.removeProcess");
     eraseButton.disabled = state.processes.length === 0;
     eraseButton.setAttribute("aria-pressed", String(state.erasingProcess));
+    eraseButton.title = t("modules.processBuilder.clearDiagramHint");
     eraseButton.addEventListener("click", () => {
       state.erasingProcess = !state.erasingProcess;
+      // Preserve the button between clicks so the browser can emit dblclick.
+      eraseButton.classList.toggle("active", state.erasingProcess);
+      eraseButton.setAttribute("aria-pressed", String(state.erasingProcess));
+    });
+    eraseButton.addEventListener("dblclick", event => {
+      event.preventDefault();
+      boardDrag.cancel();
+      state.processes = [];
+      state.dragging = null;
+      state.erasingProcess = false;
+      state.axisRange = { ...DEFAULT_AXIS_RANGE };
+      state.hasRescaledDiagram = false;
+      clearProcessValues();
       update();
     });
 
@@ -245,9 +259,13 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
       element("h2", "process-builder-panel-title", t("modules.processBuilder.tableTitle")),
       createHelpBadge(t("modules.processBuilder.help.values")),
     );
-    tablePanel.append(heading);
+    controls.querySelector(".process-builder-settings")?.remove();
+    const settings = element("section", "process-builder-settings");
+    settings.append(heading);
     const valueLayout = element("div", "process-builder-value-layout");
     const valueControls = renderValueControls();
+    settings.append(valueControls.settings);
+    controls.append(settings);
 
     const tableWrap = element("div", "process-builder-table-wrap");
     const table = document.createElement("table");
@@ -294,8 +312,8 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
     if (temperatureWarning) {
       tableWrap.append(element("p", "process-builder-solver-warning", temperatureWarning));
     }
-    tableWrap.append(table, renderEnergyTable(numberedStates));
-    valueLayout.append(valueControls, tableWrap);
+    tableWrap.append(table);
+    valueLayout.append(valueControls.entryRow, tableWrap, renderEnergyTable(numberedStates));
     tablePanel.append(valueLayout);
   }
 
@@ -391,8 +409,21 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
     return summary;
   }
 
+  function clearProcessValues() {
+    state.stateValues = {};
+    state.stateValueOrigins = {};
+    state.solvedStateData = {};
+    state.gasMass = "";
+    state.gasMassOrigin = undefined;
+    state.molarAmount = "";
+    state.molarAmountOrigin = undefined;
+    state.solvedMolarAmount = Number.NaN;
+    state.solverError = "";
+  }
+
   function renderValueControls() {
-    const panel = element("aside", "process-builder-value-controls");
+    const panel = element("div", "process-builder-value-controls");
+    const entryRow = element("div", "process-builder-entry-row");
     const gas = gasProperties[state.gasType];
 
     panel.append(
@@ -449,8 +480,8 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
       definitionItem("M", `${formatDisplayNumber(gas.molarMassKgPerMol * 1000)} g/mol`, "process-math-symbol process-gas-symbol"),
     );
 
-    panel.append(
-      gasInfo,
+    panel.append(gasInfo);
+    entryRow.append(
       inputRow(t("modules.processBuilder.valueControls.mass"), state.gasMass, (value) => {
         state.gasMass = value;
         state.gasMassOrigin = value.trim() === "" ? undefined : "user";
@@ -486,22 +517,14 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
     clearButton.className = "process-builder-clear-values";
     clearButton.textContent = t("modules.processBuilder.valueControls.clearValues");
     clearButton.addEventListener("click", () => {
-      state.stateValues = {};
-      state.stateValueOrigins = {};
-      state.solvedStateData = {};
-      state.gasMass = "";
-      state.gasMassOrigin = undefined;
-      state.molarAmount = "";
-      state.molarAmountOrigin = undefined;
-      state.solvedMolarAmount = Number.NaN;
-      state.solverError = "";
+      clearProcessValues();
       update();
     });
 
     actions.append(solveButton, clearButton);
-    panel.append(actions);
+    entryRow.append(actions);
 
-    return panel;
+    return { settings: panel, entryRow };
   }
 
   function renderProcess(process: Process): SVGElement {
@@ -803,9 +826,11 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
     return value === "m3" ? "m³" : "l";
   }
 
-  layout.append(controls, boardPanel);
+  const workspace = element("div", "process-builder-workspace");
+  workspace.append(boardPanel, tablePanel);
+  layout.append(controls, workspace);
   boardPanel.append(svg);
-  content.append(header, layout, tablePanel, createPackageCredit(t));
+  content.append(header, layout, createPackageCredit(t));
   page.append(content);
   update();
 

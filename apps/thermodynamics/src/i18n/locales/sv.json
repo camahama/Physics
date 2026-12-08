@@ -89,7 +89,7 @@
         "temperatureDof": "Tillståndstemperaturerna spänner över {min}–{max} K. För den här gasen är modellen med konstanta frihetsgrader bara en grov approximation utanför ungefär {low}–{high} K."
       },
       "help": {
-        "stateChanges": "Dubbelklicka eller dra in en process i pV-diagrammet. Ändpunkter fäster vid numrerade tillstånd; välj Radera tillståndsändring och klicka på en linje, ändpunkt eller tillståndsmarkör för att ta bort den.",
+        "stateChanges": "Dubbelklicka eller dra in en process i pV-diagrammet. Ändpunkter fäster vid numrerade tillstånd; välj Radera tillståndsändring och klicka på en linje, ändpunkt eller tillståndsmarkör för att ta bort den. Klicka för att radera enskilda tillståndsändringar. Dubbelklicka för att rensa hela diagrammet och alla värden.",
         "values": "Värden i fetstil är manuellt inmatade och används som villkor. Värden utan fetstil har beräknats. Knappen Beräkna fyller i saknade värden; Räkna om ersätter beräknade värden men baserat på de fetstilta manuella värdena.",
         "gasModel": "Välj enheter och arbetsgas här. Massa och substansmängd kan också fyllas i som manuella villkor; om ett värde är beräknat kan Räkna om ersätta det.",
         "energy": "Värme och arbete beräknas från tillståndsändringarna och tillståndsvärdena. För en ideal Stirlingcykel antar de extra rutorna längst ner perfekt regenerering, dvs de isokora värmeflödena återvinns internt."
@@ -119,14 +119,15 @@
         "H2": "H₂",
         "N2": "N₂",
         "air": "luft",
-        "CO2": "CO₂"
+        "Ar": "Ar"
       },
       "table": {
         "state": "Tillstånd",
         "p": "p / atm",
         "v": "V / l",
         "t": "T / K"
-      }
+      },
+      "clearDiagramHint": "Klicka för att radera enskilda tillståndsändringar. Dubbelklicka för att rensa hela diagrammet och alla värden."
     },
     "heatTemperature": {
       "theory": "Teori",

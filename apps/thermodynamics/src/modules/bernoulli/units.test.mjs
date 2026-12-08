@@ -12,3 +12,7 @@ test('compatible quantities convert exactly, including exercise inputs',()=>{
 test('invalid, nonfinite and incompatible units are rejected',()=>{
  for(const raw of ['','Infinity','1e999','3 kg','30 cm','10 kPa extra','hello'])assert.equal(parseQuantity(raw,'kPa'),null,raw);
 });
+
+test('density display units support entries beyond the slider range',()=>{
+ for(const [raw,expected] of [['910 kg/m³',.91],['13.6 kg/dm³',13.6],['0,91',.91],['1.2 g/cm³',1.2]])assert.ok(Math.abs(parseQuantity(raw,'kg/dm³')-expected)<1e-10);
+});

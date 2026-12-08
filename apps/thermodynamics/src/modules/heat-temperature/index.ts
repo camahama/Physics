@@ -31,7 +31,7 @@ export function renderHeatTemperatureModule({ t }: ModuleRenderContext): HTMLEle
   const lesson = el("div", "gas-lesson");
   const question = el("strong"); const explanation = el("span"); lesson.append(question, explanation);
   const stage = el("div", "gas-stage");
-  const apparatus = el("section", "gas-panel");
+  const apparatus = el("section", "gas-panel gas-apparatus-panel");
   apparatus.append(el("h2", "gas-panel-title", tr("apparatus")));
   const cylinder = svg("svg", { viewBox: "65 -25 395 425", role: "img", "aria-label": tr("apparatus") });
   cylinder.innerHTML = `<defs><linearGradient id="gas-steel" x2="1" y2="0"><stop stop-color="#546675"/><stop offset=".25" stop-color="#eef5fa"/><stop offset=".55" stop-color="#b9c9d4"/><stop offset=".8" stop-color="#f5fafc"/><stop offset="1" stop-color="#627685"/></linearGradient><pattern id="gas-insulation" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#a38148" stroke-width="3"/></pattern></defs>`;
@@ -114,7 +114,7 @@ export function renderHeatTemperatureModule({ t }: ModuleRenderContext): HTMLEle
     ],
   };
   theoryPanel.append(equations);
-  const graphPanel = el("section", "gas-panel");
+  const graphPanel = el("section", "gas-panel gas-graph-panel");
   const graphHead = el("div", "gas-graph-head");
   graphHead.append(el("h2", "gas-panel-title", tr("stateSpace")));
   const views = el("div", "gas-view-buttons");

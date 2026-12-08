@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 const compiled = ts.transpile(readFileSync(new URL('./model.ts', import.meta.url), 'utf8'), { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 });
-const { solve, G, jetAtTime, solveVenturi } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const { solve, G, jetAtTime, solveVenturi, drainedLevel } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 const scene = { bottom: 0, level: 4, pressure: 30, closed: false, valve: true, stations: [{x: 2,z: 1,diameter: .08},{x: 4,z: 1,diameter: .04},{x: 7,z: 1,diameter: .08}] };
 const near = (a,b) => assert.ok(Math.abs(a-b)<1e-8, `${a} != ${b}`);
 test('Torricelli outlet, continuity and Bernoulli balance', () => {
@@ -105,4 +105,35 @@ test('olive oil exercise: 50 litres per minute, 50/30 mm diameters, density 910'
  near(r.points[0].pressure-r.points[1].pressure,expected/1000);
  near(r.deltaHead,expected/(910*G));
  assert.ok(expected>550&&expected<551);assert.ok(r.deltaHead>.0616&&r.deltaHead<.0617);
+});
+
+test('draining conserves volume and scales inversely with tank area',()=>{
+ const seconds=.001,area=1,initial=solve(scene).flow;
+ const drop=scene.level-drainedLevel(scene,area,seconds);
+ assert.ok(Math.abs(area*drop/seconds-initial)/initial<1e-5);
+ near(drainedLevel(scene,2,10),drainedLevel(scene,1,5));
+ let smallSteps={...scene};for(let i=0;i<100;i++)smallSteps.level=drainedLevel(smallSteps,1,.1);
+ near(smallSteps.level,drainedLevel(scene,1,10));
+});
+test('draining stops at inlet, bottom or pressure equilibrium and never raises level',()=>{
+ const low=drainedLevel(scene,1,1e9);near(low,scene.stations[0].z);near(solve({...scene,level:low}).flow,0);
+ const pressurized={...scene,closed:true,pressure:10,stations:[scene.stations[0],{x:6,z:5,diameter:.04}]};
+ const equilibrium=5-10000/(1000*G);near(drainedLevel(pressurized,1,1e9),equilibrium);
+ near(drainedLevel({...scene,valve:false},1,100),scene.level);
+ near(drainedLevel({...scene,level:.5},1,100),.5);
+ for(const area of [0,-1,Infinity,NaN])near(drainedLevel(scene,area,100),scene.level);
+});
+
+test('tank liquid density changes pressures consistently in static, dynamic and potential terms',()=>{
+ const water=solve(scene,1000),oil=solve(scene,910);
+ near(water.flow,oil.flow);
+ water.points.forEach((p,i)=>{near(oil.points[i].speed,p.speed);near(oil.points[i].pressure,p.pressure*.91);});
+ near(drainedLevel(scene,1,10,910),drainedLevel(scene,1,10,1000));
+ const pressure={...scene,closed:true,pressure:30};
+ assert.ok(solve(pressure,910).flow>solve(pressure,1000).flow);
+ assert.ok(drainedLevel(pressure,1,10,910)<drainedLevel(pressure,1,10,1000));
+ const rest=solve({...pressure,valve:false},910);
+ near(rest.points[0].pressure,30+910*G*(scene.level-scene.stations[0].z)/1000);
+ const equilibrium={...pressure,stations:[scene.stations[0],{x:6,z:5,diameter:.04}],pressure:10};
+ near(drainedLevel(equilibrium,1,1e9,910),5-10000/(910*G));
 });

@@ -21,3 +21,72 @@ math.bf-equation{margin:1rem 0;text-align:left;overflow-x:auto;padding:.4rem 0}
 .bf-input-error{font-size:.8rem;color:#a2382a}.bf-input-error:empty{display:none}
 .bf-field input[type=text]{font:inherit;padding:.45rem;border:1px solid #1979a4;border-radius:6px;min-width:0}
 .bf-field [hidden]{display:none}
+
+.bf-field input[type=number]{font:inherit;padding:.45rem;border:1px solid #aebfc6;border-radius:6px;min-width:0}.bf-field input[type=number]:invalid{border-color:#a2382a}
+
+.bernoulli .bf-presets button{background:#e0edf3;border-color:#aec6d1;color:#244d60;font-weight:700}
+.bernoulli .bf-presets button:hover{background:#c9e2ed}
+.bernoulli .bf-presets button[aria-pressed=true]{background:#246783;border-color:#246783;color:white}
+.bf-simulation{border:1px solid #dce5e5;border-radius:14px;background:#fbfdfc;overflow:hidden}
+.bf-simulation .bf-board{display:block;border:0;border-radius:0}
+.bf-view-tools{display:flex;justify-content:flex-end;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.65rem .75rem;border-bottom:1px solid #e8eeee}
+.bernoulli .bf-view-tools button{font-size:.82rem;padding:.4rem .65rem;background:white;color:#46616d;border-color:#cfdbdf}
+.bernoulli .bf-view-tools button:hover{background:#edf4f6}
+.bf-view-caption{flex-basis:100%;text-align:right;font-size:.75rem}
+@media(max-width:500px){.bf-view-tools{gap:.35rem;padding:.5rem}.bernoulli .bf-view-tools button{font-size:.76rem}}
+
+/* Keep the apparatus and its results together beside the controls on 4:3 displays. */
+.bernoulli.page-shell{padding:clamp(.65rem,1.4vw,1.5rem);align-items:start}
+.bernoulli .module-page{padding:clamp(1rem,1.8vw,1.75rem)}
+.bernoulli header .eyebrow{font-size:.75rem;margin-bottom:.4rem}
+.bernoulli .module-title{font-size:clamp(1.9rem,3.3vw,2.8rem);line-height:1.05}
+.bernoulli header>p:not(.eyebrow){margin:.5rem 0;font-size:.95rem}
+.bf-presets{margin:.75rem 0 1rem}
+.bf-layout{grid-template-columns:215px minmax(0,1fr);gap:1rem;align-items:start}
+.bf-main-column{min-width:0}
+.bf-controls{padding:.8rem;max-height:none;overflow:visible;position:static}
+.bf-controls .bf-field{margin:.65rem 0;gap:.3rem}
+.bf-controls .bf-note{font-size:.76rem;line-height:1.45}
+.bf-simulation .bf-board{height:clamp(245px,39vh,420px);min-height:0}
+.bf-view-tools{padding:.4rem .55rem;gap:.35rem}
+.bf-view-caption{flex-basis:auto;margin-left:.4rem}
+.bf-status{padding:.5rem .65rem;font-size:.85rem;line-height:1.4;margin:.5rem 0}
+.bf-results{margin-top:.65rem}
+.bf-results h2{font-size:1.1rem;margin:.25rem 0}
+.bf-results>p{font-size:.8rem;line-height:1.4;margin:.35rem 0}
+.bf-results math.bf-equation{font-size:1.15rem;margin:.3rem 0;padding:.15rem 0}
+.bf-results th,.bf-results td{padding:.4rem .3rem;font-size:.8rem}
+.bf-results th{font-weight:600;white-space:normal}
+.bf-results td{white-space:nowrap}
+.bf-model-details,.bf-energy-details{margin:.65rem 0;color:#516168;font-size:.82rem}
+.bf-model-details summary,.bf-energy-details summary{cursor:pointer;font-weight:600}
+.bf-model-details .bf-note{margin:.5rem 0}
+@media(max-width:760px){
+ .bf-layout{grid-template-columns:1fr}
+ .bf-controls{position:static;max-height:none;overflow:visible;scrollbar-gutter:auto}
+ .bf-simulation .bf-board{height:auto;min-height:260px}
+ .bf-view-caption{flex-basis:100%}
+}
+
+/* Use the available screen width; keep SVG proportions without letterboxing. */
+.bernoulli.page-shell{padding:.75rem}
+.bernoulli .module-page.module-page-wide{width:100%;max-width:none;padding:clamp(1rem,1.5vw,1.75rem)}
+.bf-layout{grid-template-columns:clamp(235px,19vw,300px) minmax(0,1fr);gap:1rem}
+.bf-simulation .bf-board{width:100%;height:auto;max-height:none;min-height:0}
+.bf-controls{font-size:1rem}
+.bf-controls .bf-field{font-size:.95rem}
+.bf-controls .bf-note{font-size:.85rem}
+.bf-results th,.bf-results td{font-size:.95rem;padding:.5rem .4rem}
+.bf-results>p,.bf-status{font-size:.95rem}
+.bf-results math.bf-equation{font-size:1.35rem}
+.bf-view-caption{font-size:.82rem}
+@media(max-width:1100px) and (min-width:761px){
+ .bernoulli.page-shell{padding:.5rem}
+ .bernoulli .module-page.module-page-wide{padding:1rem}
+ .bf-layout{grid-template-columns:225px minmax(0,1fr);gap:.75rem}
+ .bf-results th,.bf-results td{font-size:.86rem;padding:.45rem .25rem}
+}
+@media(max-width:760px){
+ .bf-layout{grid-template-columns:1fr}
+ .bf-simulation .bf-board{height:auto;min-height:0}
+}

@@ -104,3 +104,36 @@ differences now share one length scale. The magnified-column view applies the
 same zoom to diameters, retaining explicit breaks for omitted column heights.
 Zoom is capped to keep the widest pipe inside the drawing; particle travel times
 use this shared scale as well. Upstream pressure can be set down to 0.1 kPa.
+
+### Tank area and draining
+
+Open tank, Pressurized vessel and Siphon provide an input-only tank bottom area
+(default 1 m²) and a Lower liquid level checkbox. Quasisteady drainage integrates
+dh/dt = −Q/A analytically using the current outlet diameter and imposed pressure.
+The level stops at the inlet, bottom, or hydrostatic equilibrium. Closing the
+valve pauses outflow. Disabling level lowering pauses the level; re-enabling
+resumes it. Vessel walls and lid remain fixed during drainage. Manual geometry
+edits allow the vessel outline to follow its handles again. Preset changes reset
+the area and pause drainage; leaving the module stops its update loop.
+
+The pressurized vessel uses a maintained pressure boundary condition during
+drainage, not a sealed-gas expansion simulation. Surface velocity remains
+neglected, so tank area should be large compared with pipe area. Drainage runs
+in real time, independently of slowed flow-marker motion; hidden tabs pause it.
+All point tables include elevation in metres (zero on the Venturi tube axis),
+including tank cases where a dry inlet prevents valid flow results.
+
+All four setups have a liquid-density slider (0.5–2 kg/dm³, default
+1 kg/dm³), with double-click unit input. Tank pressures, gas-pressure driving
+terms and drainage use the selected density. Surface handles are labelled
+Surface / Yta. The cavitation advisory continues to use the explicitly stated
+water-at-20 °C vapour-pressure reference; density alone does not identify a fluid.
+
+Density values outside the slider interval can be entered by double-clicking;
+any finite positive density is accepted, with automatic unit conversion.
+
+The results table is directly below the apparatus in the right column; the
+left controls remain alongside both. The layout uses compact spacing and a
+viewport-relative diagram height for 4:3 screens. Longer assumptions, pressure
+comparison bars and secondary Venturi equations are expandable. The entire page scrolls together; the controls have no separate scrolling or
+sticky positioning. Narrow screens use a single column.

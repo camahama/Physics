@@ -1,5 +1,5 @@
-.gas-shell { padding: 1rem; align-items: start; }
-.gas-page { width: min(1600px, 100%); padding: clamp(1rem, 2vw, 2rem); display: grid; gap: 1rem; }
+.gas-shell.page-shell { padding: .75rem; align-items: start; }
+.gas-shell .module-page.gas-page { width: 100%; max-width: none; padding: clamp(1rem, 2vw, 2rem); display: grid; gap: 1rem; }
 .gas-header { display: flex; justify-content: space-between; gap: 2rem; align-items: center; }
 .gas-header .module-title { font-size: clamp(1.7rem, 3vw, 2.6rem); }
 .gas-eyebrow { color: #94703d; text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; font-weight: 800; margin: 0 0 .4rem; }
@@ -20,7 +20,7 @@
 .gas-equations math { font-size: clamp(1.15rem, 1.7vw, 1.6rem); }
 .gas-panel { min-width: 0; border: 1px solid #d6e0e7; border-radius: 14px; background: linear-gradient(145deg,#fff,#f3f7fa); padding: 1rem; }
 .gas-panel-title { margin: 0; color: #385264; font-size: 1rem; font-weight: 700; }
-.gas-panel > svg { display: block; width: 100%; height: clamp(260px, 40vh, 430px); }
+.gas-panel > svg { display: block; width: 100%; height: auto; }
 .gas-caption { color: #627583; font-size: .85rem; margin: .35rem 0 0; }
 .gas-graph-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .gas-view-buttons { display: flex; gap: .25rem; }
@@ -82,3 +82,20 @@
 /* The SVG must not contribute its intrinsic height to the equation rows. */
 .gas-poisson-brace-slot { grid-column: 1; grid-row: 2 / 4; position: relative; min-height: 0; align-self: stretch; }
 .gas-poisson-brace { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; }
+
+/* Let the apparatus, equations and graph use the available page width. */
+.gas-stage-with-theory .gas-apparatus-panel{grid-area:apparatus}
+.gas-stage-with-theory .gas-theory-panel{grid-area:theory}
+.gas-stage-with-theory .gas-graph-panel{grid-area:graph}
+.gas-stage.gas-stage-with-theory{grid-template-areas:"apparatus theory graph";grid-template-columns:minmax(0,.9fr) minmax(230px,.7fr) minmax(0,1.3fr)}
+.gas-theory-panel{overflow-x:auto}
+@media(min-width:761px) and (max-width:1100px){
+ .gas-stage.gas-stage-with-theory{grid-template-areas:"apparatus graph" "theory theory";grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+ .gas-theory-panel .gas-equations{padding:.75rem 0}
+ .gas-experiments{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .gas-stage.gas-stage-with-theory{grid-template-areas:"apparatus" "theory" "graph";grid-template-columns:minmax(0,1fr)}
+ .gas-header .module-menu-button{flex-shrink:0}
+ .gas-slider-heading{flex-wrap:wrap;gap:.35rem}
+}
