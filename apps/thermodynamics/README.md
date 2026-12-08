@@ -74,7 +74,7 @@ pressure in kPa; column height differences illustrate Δp = ρgΔh. The internal
 solver may retain equivalent height-based quantities for computation.
 
 The Pressurized vessel uses a general water reservoir setup and displays flow
-in l/s. Diameter controls span 5–120 mm and gas pressure spans 0–100 kPa, with
+in l/s. Diameter controls span 5–120 mm and gas pressure spans 0–500 kPa (about 5 atm gauge), with
 double-click editing of the displayed value and unit. This also accommodates exercise 7.13 (10 mm outlet,
 1 m rise, 0.025 l/s at approximately 9.860661 kPa gauge pressure), without
 problem-specific glass filling controls. The flow meter resolves 0.001 l/s.

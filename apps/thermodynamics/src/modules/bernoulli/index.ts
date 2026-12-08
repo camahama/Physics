@@ -59,6 +59,12 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   return quantityControl(parent,label,unit,min,max,step,value,change,draw,sv,unit==='kg/dm³').input;
  }
  function check(parent:HTMLElement,label:string,value:boolean,change:(v:boolean)=>void){const l=el('label','','bf-check'); const input=document.createElement('input'); input.type='checkbox';input.checked=value; input.onchange=()=>{change(input.checked);render();};l.append(input,document.createTextNode(label));parent.append(l);}
+ function toggle(parent:HTMLElement,label:string,value:boolean,change:(v:boolean)=>void,onLabel=text('On','På'),offLabel=text('Off','Av')){
+  const row=el('label','','bf-toggle');const input=document.createElement('input');input.type='checkbox';input.setAttribute('role','switch');input.setAttribute('aria-label',label);input.checked=value;
+  const stateLabel=el('span',value?onLabel:offLabel,'bf-toggle-state');
+  input.onchange=()=>{change(input.checked);stateLabel.textContent=input.checked?onLabel:offLabel;draw();};
+  row.append(el('span',label),input,stateLabel);parent.append(row);
+ }
  function render(){
   viewCaption.textContent=`${text('Height range','Höjdområde')}: ${view.min.toFixed(1)}–${view.max.toFixed(1)} m`;
   editor.replaceChildren(); editor.append(el('h2',text('Vessel','Behållare')));
@@ -68,14 +74,14 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   const areaInput=document.createElement('input');areaInput.type='number';areaInput.min='0';areaInput.step='any';areaInput.value=String(tankArea);areaInput.required=true;
   areaInput.oninput=()=>{areaInput.setCustomValidity('');if(areaInput.value===''||!Number.isFinite(areaInput.valueAsNumber)||areaInput.valueAsNumber<=0){areaInput.setCustomValidity(text('Enter a positive area.','Ange en positiv area.'));return;}tankArea=areaInput.valueAsNumber;};
   areaInput.onchange=()=>areaInput.reportValidity();areaLabel.append(areaInput);editor.append(areaLabel);
-  check(editor,text('Lower liquid level','Sänk vätskenivån'),lowering,value=>{
+  toggle(editor,text('Lower liquid level','Sänk vätskenivån'),lowering,value=>{
    if(value){freezeVessel();lowering=true;lastDrainTime=performance.now();lastDrainDraw=0;drainFrame=requestAnimationFrame(drainTick);}
    else{lowering=false;cancelAnimationFrame(drainFrame);}
   });
+  toggle(editor,text('Outlet valve','Utloppsventil'),scene.valve,v=>scene.valve=v,text('Open','Öppen'),text('Closed','Stängd'));
   editor.append(el('p',text('Level lowering uses real time. Tank walls stay fixed while draining; imposed gas pressure stays constant.','Nivåsänkningen sker i verklig tid. Kärlets väggar ligger stilla under tömning; pålagt gastryck hålls konstant.'),'bf-note'));
   range(editor,text('Liquid density / kg/dm³','Vätskans densitet / kg/dm³'),.5,2,.01,density/1000,v=>density=v*1000);
-  if(scene.closed)range(editor,text('Gas gauge pressure / kPa','Gasens övertryck / kPa'),0,100,.001,scene.pressure,v=>scene.pressure=v);
-  check(editor,text('Outlet valve open','Utloppsventil öppen'),scene.valve,v=>scene.valve=v);
+  if(scene.closed)range(editor,text('Gas gauge pressure / kPa','Gasens övertryck / kPa'),0,500,.001,scene.pressure,v=>scene.pressure=v);
   if(siphon){
    editor.append(el('h2',text('Siphon tube','Hävertrör')));
    range(editor,text('Constant diameter / mm','Konstant diameter / mm'),5,120,.5,scene.stations[0].diameter*1000,v=>scene.stations.forEach(p=>p.diameter=v/1000));
