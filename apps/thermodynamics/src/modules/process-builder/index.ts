@@ -113,6 +113,7 @@ const state = {
 };
 
 let nextProcessId = 1;
+let shapeReference: { states: StatePoint[]; physical: PhysicalPoint[] } | null = null;
 
 export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElement {
   state.dragging = null;
@@ -410,6 +411,7 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
   }
 
   function clearProcessValues() {
+    shapeReference = null;
     state.stateValues = {};
     state.stateValueOrigins = {};
     state.solvedStateData = {};
@@ -581,6 +583,7 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
   }
 
   function finishDragging(cancelled = false) {
+    shapeReference = null;
     if (!state.dragging) {
       return;
     }
@@ -607,6 +610,7 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
 
     state.solverError = "";
     state.erasingProcess = false;
+    shapeReference = null;
     state.processes.push(createProcess(type, preferredCenter));
     rescaleAxesToFitIfReady();
     update();
@@ -622,6 +626,7 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
 
     state.solverError = "";
     state.erasingProcess = false;
+    shapeReference = null;
     state.processes.push(...processes);
     rescaleAxesToFitIfReady();
     update();
@@ -636,6 +641,7 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
   }
 
   function removeProcesses(processIds: string[]) {
+    shapeReference = null;
     const processIdSet = new Set(processIds);
     state.processes = state.processes.filter((process) => !processIdSet.has(process.id));
     state.dragging = null;
@@ -692,10 +698,8 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
     input.addEventListener("change", () => {
       setStateFieldValue(stateLabel, key, input.value, input.value.trim() === "" ? undefined : "user");
       input.classList.toggle("user-defined", input.value.trim() !== "");
-      if (key === "p" || key === "v") {
-        applyStateValuesToGeometry(stateLabel, t);
-        window.setTimeout(update, 0);
-      }
+      applyStateValuesToGeometry(stateLabel, t);
+      window.setTimeout(update, 0);
     });
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Tab") {
@@ -709,9 +713,7 @@ export function renderProcessBuilderModule({ t }: ModuleRenderContext): HTMLElem
 
       event.preventDefault();
       setStateFieldValue(stateLabel, key, input.value, input.value.trim() === "" ? undefined : "user");
-      if (key === "p" || key === "v") {
-        applyStateValuesToGeometry(stateLabel, t);
-      }
+      applyStateValuesToGeometry(stateLabel, t);
       update();
       focusStateInput(nextTarget.label, nextTarget.key);
     });
@@ -1206,6 +1208,10 @@ function renderStateLabel(statePoint: StatePoint, startDrag: (event: PointerEven
 }
 
 function getNumberedStates(): StatePoint[] {
+  // Value edits must not renumber or merge states as their positions change.
+  if (shapeReference) {
+    return shapeReference.states.map((entry) => ({ ...entry, ...getEndpointPoint(entry.refs[0])! }));
+  }
   const merged: StatePoint[] = [];
   for (const process of state.processes) {
     for (const endpointName of ["start", "end"] as ProcessEndpoint[]) {
@@ -1503,54 +1509,23 @@ function hasCalculatedValues() {
 }
 
 function applyStateValuesToGeometry(stateLabel: number, t?: ModuleRenderContext["t"]) {
-  const statePoint = getNumberedStates().find((entry) => entry.label === stateLabel);
-  if (!statePoint) {
-    return false;
-  }
-
-  const processSnapshot = cloneProcesses(state.processes);
-  const axisSnapshot = { ...state.axisRange };
-  const mergedRefGroups = getMergedRefGroups();
-  const values = getStateValues(stateLabel);
-  const pressurePa = parsePressure(values.p);
-  const volumeM3 = parseVolume(values.v);
-  const targetPhysical = {
-    volumeLiters: Number.isFinite(volumeM3) ? volumeM3 / LITER_TO_CUBIC_METER : xToVolumeLiters(statePoint.x),
-    pressureAtm: Number.isFinite(pressurePa) ? pressurePa / ATM_TO_PA : yToPressureAtm(statePoint.y),
-  };
-
-  applyPhysicalStateToGeometry({
-    refs: cloneRefs(statePoint.refs),
-    physical: targetPhysical,
-  });
-
-  if (!areRefGroupsMerged(mergedRefGroups)) {
-    state.processes = processSnapshot;
-    state.axisRange = axisSnapshot;
-    state.solverError = t?.("modules.processBuilder.errors.splitState") ?? "The entered value would split a numbered state.";
-    return false;
-  }
-
-  state.solverError = "";
-  return true;
+  solveValues(t, true);
+  return !state.solverError;
 }
 
-function applyPhysicalStateToGeometry(target: StateGeometryTarget) {
-  rescaleAxesToFit([target.physical]);
-  moveEndpointRefsWithConstraints(target.refs, {
-    x: volumeToX(target.physical.volumeLiters),
-    y: pressureToY(target.physical.pressureAtm),
-  });
-  rescaleAxesToFit();
-}
-
-function solveValues(t?: ModuleRenderContext["t"]) {
+function solveValues(t?: ModuleRenderContext["t"], preview = false) {
   const numberedStates = getNumberedStates();
   if (numberedStates.length === 0) {
     state.solverError = t?.("modules.processBuilder.errors.noProcesses") ?? "Add at least one process before solving.";
     return;
   }
 
+  shapeReference ??= {
+    states: numberedStates.map((point) => ({ ...point, refs: cloneRefs(point.refs) })),
+    physical: numberedStates.map((point) => ({
+      pressureAtm: yToPressureAtm(point.y), volumeLiters: xToVolumeLiters(point.x),
+    })),
+  };
   const labels = numberedStates.map((statePoint) => statePoint.label);
   const variableNames = [
     ...labels.flatMap((label) => [`p${label}`, `v${label}`, `t${label}`]),
@@ -1614,7 +1589,30 @@ function solveValues(t?: ModuleRenderContext["t"]) {
     }
   }
 
-  const result = solveLinearSystem(equations, variableNames.length);
+  // A soft log-space reference preserves pressure/volume ratios where the
+  // entered values and process equations leave freedom. Hard equations win.
+  const preferred = shapeReference.physical.flatMap((point) => {
+    const p = Math.max(point.pressureAtm * ATM_TO_PA, 1e-12);
+    const v = Math.max(point.volumeLiters * LITER_TO_CUBIC_METER, 1e-12);
+    return [Math.log(p), Math.log(v), Math.log(p * v / GAS_CONSTANT)];
+  });
+  preferred.push(0);
+  if (preview) {
+    // Retain the drawn ratios when compatible with the user's values. Try
+    // these only after every physical and user constraint has been added.
+    for (const key of ["p", "v"] as const) {
+      for (let index = 1; index < labels.length; index += 1) {
+        const left = variableIndex.get(`${key}${labels[0]}`)!;
+        const right = variableIndex.get(`${key}${labels[index]}`)!;
+        const ratio = differenceEquation(variableNames.length, left, right);
+        ratio.value = preferred[left] - preferred[right];
+        if (solveLinearSystem([...equations, ratio], variableNames.length).status !== "inconsistent") {
+          equations.push(ratio);
+        }
+      }
+    }
+  }
+  const result = solveLinearSystem(equations, variableNames.length, preview ? preferred : undefined);
   if (result.status === "inconsistent") {
     state.solverError = t?.("modules.processBuilder.errors.inconsistent") ?? "The entered values are overspecified or inconsistent.";
     return;
@@ -1655,8 +1653,17 @@ function solveValues(t?: ModuleRenderContext["t"]) {
   const solvedMolarAmountSnapshot = state.solvedMolarAmount;
   const mergedRefGroups = getMergedRefGroups();
 
+  // Apply all endpoints together: intermediate positions must never affect
+  // connectivity, curve constraints, or the remaining target states.
+  rescaleAxesToFit(geometryTargets.map((target) => target.physical));
   for (const target of geometryTargets) {
-    applyPhysicalStateToGeometry(target);
+    for (const ref of target.refs) {
+      const process = getProcess(ref.processId)!;
+      process[ref.endpoint] = {
+        x: volumeToX(target.physical.volumeLiters),
+        y: pressureToY(target.physical.pressureAtm),
+      };
+    }
   }
 
   if (!areRefGroupsMerged(mergedRefGroups)) {
@@ -1675,6 +1682,10 @@ function solveValues(t?: ModuleRenderContext["t"]) {
   }
 
   state.solverError = "";
+  if (preview) {
+    rescaleAxesToFit();
+    return;
+  }
   for (const target of geometryTargets) {
     state.solvedStateData[target.label] = {
       pPa: target.pressurePa,
@@ -2410,7 +2421,7 @@ function addKnownLogEquation(
   equations.push(equation);
 }
 
-function solveLinearSystem(equations: LinearEquation[], variableCount: number) {
+function solveLinearSystem(equations: LinearEquation[], variableCount: number, preferred?: number[]) {
   const matrix = equations.map((equation) => [...equation.coefficients, equation.value]);
   let row = 0;
   const pivotColumns: number[] = [];
@@ -2459,6 +2470,30 @@ function solveLinearSystem(equations: LinearEquation[], variableCount: number) {
     }
   }
 
+  if (pivotColumns.length < variableCount && preferred) {
+    // Project the reference onto the hard constraint plane using an orthonormal
+    // row basis. This is independent of which variables become free pivots.
+    const basis: { coefficients: number[]; value: number }[] = [];
+    for (const equation of equations) {
+      const coefficients = [...equation.coefficients];
+      let value = equation.value;
+      for (const row of basis) {
+        const factor = coefficients.reduce((sum, entry, i) => sum + entry * row.coefficients[i], 0);
+        coefficients.forEach((_, i) => { coefficients[i] -= factor * row.coefficients[i]; });
+        value -= factor * row.value;
+      }
+      const norm = Math.hypot(...coefficients);
+      if (norm > LINEAR_TOLERANCE) {
+        basis.push({ coefficients: coefficients.map((entry) => entry / norm), value: value / norm });
+      }
+    }
+    const solution = [...preferred];
+    for (const row of basis) {
+      const delta = row.value - row.coefficients.reduce((sum, entry, i) => sum + entry * preferred[i], 0);
+      solution.forEach((_, i) => { solution[i] += delta * row.coefficients[i]; });
+    }
+    return { status: "solved" as const, solution };
+  }
   if (pivotColumns.length < variableCount) {
     return { status: "underdetermined" as const, solution: [] as number[] };
   }
