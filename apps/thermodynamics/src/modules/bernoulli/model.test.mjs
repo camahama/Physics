@@ -137,3 +137,14 @@ test('tank liquid density changes pressures consistently in static, dynamic and 
  const equilibrium={...pressure,stations:[scene.stations[0],{x:6,z:5,diameter:.04}],pressure:10};
  near(drainedLevel(equilibrium,1,1e9,910),5-10000/(910*G));
 });
+
+test('partial outlet opening restricts area and flow; pipe and jet speeds differ',()=>{
+ const full=solve(scene),quarter=solve({...scene,outletOpening:.25});
+ near(quarter.flow,full.flow/4);near(quarter.exitSpeed,full.exitSpeed);near(quarter.exitDiameter,scene.stations.at(-1).diameter/2);
+ near(quarter.flow,Math.PI*quarter.exitDiameter**2/4*quarter.exitSpeed);
+ quarter.points.forEach((p,i)=>{near(p.speed,full.points[i].speed/4);near(p.pressureHead+p.kinetic+p.z,quarter.head);});
+ assert.ok(quarter.points.at(-1).pressure>0);
+ const exit=scene.stations.at(-1);near(.5*1000*quarter.exitSpeed**2/1000+1000*G*exit.z/1000,quarter.head*G);
+ near(drainedLevel({...scene,outletOpening:.25},1,20),drainedLevel(scene,1,5));
+ const shut=solve({...scene,outletOpening:0});near(shut.flow,0);near(shut.exitSpeed,0);near(drainedLevel({...scene,outletOpening:0},1,100),scene.level);
+});

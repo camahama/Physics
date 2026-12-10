@@ -1,16 +1,19 @@
 export const G = 9.81;
 export const RHO = 1000;
 export type Station = { x: number; z: number; diameter: number };
-export type FluidScene = { level: number; bottom: number; pressure: number; closed: boolean; valve: boolean; stations: Station[] };
+export type FluidScene = { level: number; bottom: number; pressure: number; closed: boolean; valve: boolean; outletOpening?: number; stations: Station[] };
 /** Large reservoir, incompressible liquid, steady inviscid flow, atmospheric free jet.
  * Pressure is gauge pressure in kPa; all geometry is in metres. */
 export function solve(scene: FluidScene, density = RHO) {
   const head = scene.level + (scene.closed ? scene.pressure * 1000 / (density * G) : 0);
   const outlet = scene.stations.at(-1)!;
   const dry = scene.stations[0].z >= scene.level || scene.stations[0].z < scene.bottom;
-  const blocked = !scene.valve || dry || head <= outlet.z;
+  const opening = scene.valve ? Math.max(0, Math.min(1, scene.outletOpening ?? 1)) : 0;
+  const blocked = opening === 0 || dry || head <= outlet.z;
   const area = (d: number) => Math.PI * d * d / 4;
-  const flow = blocked ? 0 : area(outlet.diameter) * Math.sqrt(2 * G * (head - outlet.z));
+  const exitSpeed = blocked ? 0 : Math.sqrt(2 * G * (head - outlet.z));
+  const exitDiameter = outlet.diameter * Math.sqrt(opening);
+  const flow = area(exitDiameter) * exitSpeed;
   const points = scene.stations.map(s => {
     const speed = flow / area(s.diameter);
     const kinetic = speed * speed / (2 * G);
@@ -19,7 +22,7 @@ export function solve(scene: FluidScene, density = RHO) {
   });
   // Approximate water vapour pressure at 20 °C, with standard atmospheric pressure.
   const cavitation = !dry && !blocked && points.some(p => p.pressure + 101.325 <= 2.34);
-  return { head, flow, points, blocked, dry, cavitation };
+  return { head, flow, points, blocked, dry, cavitation, opening, exitSpeed, exitDiameter };
 }
 
 /** Horizontal free jet, with cross-section contracting as gravity increases speed. */
@@ -60,7 +63,7 @@ export function drainedLevel(scene: FluidScene, tankArea: number, seconds: numbe
   const pressureHeight = scene.closed ? scene.pressure * 1000 / (density * G) : 0;
   const equilibrium = outlet.z - pressureHeight;
   const stop = Math.max(scene.bottom, scene.stations[0].z, equilibrium);
-  const outletArea = Math.PI * outlet.diameter ** 2 / 4;
+  const outletArea = Math.PI * outlet.diameter ** 2 / 4 * Math.max(0, Math.min(1, scene.outletOpening ?? 1));
   const root = Math.max(0, Math.sqrt(scene.level - equilibrium) - outletArea * Math.sqrt(2 * G) * seconds / (2 * tankArea));
   return Math.min(scene.level, Math.max(stop, equilibrium + root ** 2));
 }

@@ -127,3 +127,5 @@ math.bf-equation{margin:1rem 0;text-align:left;overflow-x:auto;padding:.4rem 0}
 }
 .bf-law h2 { margin: 0 0 .65rem; }
 .bf-results .bf-law math.bf-equation { text-align: center; margin: .3rem 0; }
+
+.bf-jet-row{background:#edf6f5;border-top:2px solid #afc9ce}.bf-jet-row td:first-child{font-weight:600;text-align:left}

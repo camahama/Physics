@@ -144,3 +144,14 @@ results area, reserving room for the table and framed Bernoulli equation. The
 vertical coordinate mapping, pointer conversion, flow markers and ballistic jet
 all use that drawing height; the SVG is not stretched and physical inputs are
 unchanged. The full-width page and single page scrolling are retained.
+
+### Adjustable outlet
+
+Tank and siphon outlets have a 0–100% open-area slider in place of the binary
+valve switch. Zero closes the outlet. This is an ideal variable-area nozzle,
+without an empirical valve loss coefficient: at fixed driving pressure, opening
+changes Q and pipe speed while jet speed is set by Bernoulli. Effective jet
+diameter is pipe diameter times sqrt(open fraction). Drainage uses the same
+open area. The drawing shows exit speed separately from pipe velocities, and
+the table includes a Jet (after valve) row with atmospheric static pressure.
+The jet animation uses exit velocity and effective opening diameter.

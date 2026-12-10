@@ -25,7 +25,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
  const warning=el('p','','bf-warning'); warning.setAttribute('role','status'); warning.hidden=true; center.append(warning);
  const editor=el('div','','bf-editor'); controls.append(editor);
  const results=el('section','','bf-results'); center.append(results);
- const note=el('p',text('Model: incompressible ideal liquid flow with adjustable density, no friction. The level is fixed unless level lowering is enabled. Gas pressure is imposed and held constant, including while draining. Surface speed is neglected; the tank area should be large compared with the pipe area. The pipe is assumed filled and primed; cavitation is not modelled. Height and diameter are physical; horizontal spacing is schematic. The valve is at the outlet; gauges are upstream of it. Animation runs at 0.35× real time; spray follows a horizontal ballistic jet, with width set by continuity and animated speed following the calculated jet velocity.','Modell: inkompressibelt idealflöde med justerbar densitet, utan friktion. Nivån är fast om nivåsänkning inte är aktiverad. Gastrycket är pålagt och hålls konstant, även vid tömning. Ythastigheten försummas; kärlets area bör vara stor jämfört med rörets area. Röret antas vara fyllt; kavitation modelleras inte. Höjd och diameter är fysikaliska; horisontella avstånd är schematiska. Ventilen sitter vid utloppet; mätarna är uppströms. Animationen går i 0,35× verklig tid; strålen följer en horisontell kastbana, med bredd enligt kontinuitetsekvationen och animerad fart enligt strålens beräknade hastighet.'),'bf-note'); const modelDetails=el('details','','bf-model-details');modelDetails.append(el('summary',text('Model and assumptions','Modell och antaganden')),note);center.append(modelDetails);
+ const note=el('p',text('Model: incompressible ideal liquid flow with adjustable density, no friction. The level is fixed unless level lowering is enabled. Gas pressure is imposed and held constant, including while draining. Surface speed is neglected; the tank area should be large compared with the pipe area. The pipe is assumed filled and primed; cavitation is not modelled. Height and diameter are physical; horizontal spacing is schematic. The outlet is an ideal adjustable opening: percent sets the open area, with no added friction loss. Gauges and numbered points are upstream; the jet discharges to atmosphere. Animation runs at 0.35× real time; spray follows a horizontal ballistic jet, with width set by continuity and animated speed following the calculated jet velocity.','Modell: inkompressibelt idealflöde med justerbar densitet, utan friktion. Nivån är fast om nivåsänkning inte är aktiverad. Gastrycket är pålagt och hålls konstant, även vid tömning. Ythastigheten försummas; kärlets area bör vara stor jämfört med rörets area. Röret antas vara fyllt; kavitation modelleras inte. Höjd och diameter är fysikaliska; horisontella avstånd är schematiska. Utloppet är en ideal justerbar öppning: procent anger öppen area, utan extra friktionsförlust. Mätare och numrerade punkter är uppströms; strålen mynnar i atmosfären. Animationen går i 0,35× verklig tid; strålen följer en horisontell kastbana, med bredd enligt kontinuitetsekvationen och animerad fart enligt strålens beräknade hastighet.'),'bf-note'); const modelDetails=el('details','','bf-model-details');modelDetails.append(el('summary',text('Model and assumptions','Modell och antaganden')),note);center.append(modelDetails);
  let canvasHeight=610;
  let view:HeightView={min:-3,max:6}; let pipeScale=180;
  let density=RHO;
@@ -57,7 +57,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
  },viewTools);
  const viewCaption=el('span','','bf-note bf-view-caption');viewTools.append(viewCaption);
  function range(parent:HTMLElement,label:string,min:number,max:number,step:number,value:number,change:(v:number)=>void){
-  const unit:Unit=label.includes('kg/dm³')?'kg/dm³':label.includes('kPa')?'kPa':'mm';
+  const unit:Unit=label.includes('%')?'%':label.includes('kg/dm³')?'kg/dm³':label.includes('kPa')?'kPa':'mm';
   return quantityControl(parent,label,unit,min,max,step,value,change,draw,sv,unit==='kg/dm³').input;
  }
  function check(parent:HTMLElement,label:string,value:boolean,change:(v:boolean)=>void){const l=el('label','','bf-check'); const input=document.createElement('input'); input.type='checkbox';input.checked=value; input.onchange=()=>{change(input.checked);render();};l.append(input,document.createTextNode(label));parent.append(l);}
@@ -80,7 +80,8 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
    if(value){freezeVessel();lowering=true;lastDrainTime=performance.now();lastDrainDraw=0;drainFrame=requestAnimationFrame(drainTick);}
    else{lowering=false;cancelAnimationFrame(drainFrame);}
   });
-  toggle(editor,text('Outlet valve','Utloppsventil'),scene.valve,v=>scene.valve=v,text('Open','Öppen'),text('Closed','Stängd'));
+  range(editor,text('Outlet opening / %','Utloppsöppning / %'),0,100,1,(scene.outletOpening??1)*100,value=>{scene.outletOpening=value/100;scene.valve=value>0;});
+  editor.append(el('p',text('Opening sets the available outlet area. Pipe speed and exit-jet speed are shown separately.','Öppningen anger tillgänglig utloppsarea. Fart i röret och utloppsstrålens fart visas separat.'),'bf-note'));
   editor.append(el('p',text('Level lowering uses real time. Tank walls stay fixed while draining; imposed gas pressure stays constant.','Nivåsänkningen sker i verklig tid. Kärlets väggar ligger stilla under tömning; pålagt gastryck hålls konstant.'),'bf-note'));
   range(editor,text('Liquid density / kg/dm³','Vätskans densitet / kg/dm³'),.5,2,.01,density/1000,v=>density=v*1000);
   if(scene.closed)range(editor,text('Gas gauge pressure / kPa','Gasens övertryck / kPa'),0,500,.001,scene.pressure,v=>scene.pressure=v);
@@ -186,15 +187,17 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   });
   }
   const last=pts.at(-1)!;
+  let exitLabelX=Math.min(820,X(last.x)+85),exitLabelY=Y(last.z)+28;
   if(r.flow>0){
-   const speed=r.points.at(-1)!.speed;
+   const speed=r.exitSpeed;
    // Horizontal outlet: x = vt, downward displacement = gt²/2.
    const flight=Math.min((885-X(last.x))/(pixelsPerMetre(view,canvasHeight)*speed),Math.sqrt(2*(canvasHeight-35-Y(last.z))/(pixelsPerMetre(view,canvasHeight)*G)));
    const samples=Array.from({length:41},(_,i)=>{
-    const time=flight*i/40;const jet=jetAtTime(speed,last.diameter,time);
+    const time=flight*i/40;const jet=jetAtTime(speed,r.exitDiameter,time);
     const nx=-G*time/jet.speed, ny=speed/jet.speed;
     return {x:X(last.x)+pixelsPerMetre(view,canvasHeight)*jet.x,y:Y(last.z)+pixelsPerMetre(view,canvasHeight)*jet.fall,nx,ny,width:jet.diameter*pipeScale};
    });
+   exitLabelX=samples[15].x;exitLabelY=samples[15].y+28;
    // Use the same diameter magnification as the pipe. Continuity narrows the jet
    // as gravity accelerates it: A(t) v(t) = Q.
    const edge=(side:number)=>samples.map(p=>`${p.x+side*p.nx*p.width/2},${p.y+side*p.ny*p.width/2}`);
@@ -204,7 +207,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
    for(let i=0;i<count;i++){
     const lane=((i*0.61803398875)%1-.5)*.65;
     const coords=samples.map(p=>({x:p.x+p.nx*p.width*lane,y:p.y+p.ny*p.width*lane}));
-    const droplet=shape('circle',{r:Math.max(.7,last.diameter*pipeScale*.12),fill:i%2?'#218ab6':'#e0f8ff','pointer-events':'none'});
+    const droplet=shape('circle',{r:Math.max(.7,r.exitDiameter*pipeScale*.12),fill:i%2?'#218ab6':'#e0f8ff','pointer-events':'none'});
     const initial=coords[Math.floor(i*40/count)];droplet.setAttribute('cx',String(initial.x));droplet.setAttribute('cy',String(initial.y));
     if(!reduced){
      for(const axis of ['x','y'] as const){
@@ -218,7 +221,6 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
     }
    }
   }
-  shape('text',{x:X(last.x)+12,y:Y(last.z)+28,fill:'#345461','font-size':13},scene.valve?text('Open outlet','Öppet utlopp'):text('Valve closed','Stängd ventil'));
   r.points.forEach((p,i)=>{
    const n=shape('circle',{cx:X(p.x),cy:Y(p.z),r:13,fill:i===selected?'#1979a4':'white',stroke:'#1979a4','stroke-width':3,tabindex:0,role:'button','aria-label':`${text('Select pipe point','Välj rörpunkt')} ${i+1}`});
    shape('text',{x:X(p.x),y:Y(p.z)+5,'text-anchor':'middle',fill:i===selected?'white':'#1979a4','font-size':13,'pointer-events':'none'},String(i+1));
@@ -226,6 +228,7 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
    verticalDrag(n,z=>movePoint(i,z));
    if(gauges&&valid)shape('text',{x:X(p.x),y:Y(p.z)-33,'text-anchor':'middle',fill:'#345461','font-size':14},`${(p.pressure+pressureOffset).toFixed(1)} kPa`);
   });
+  shape('text',{x:exitLabelX,y:exitLabelY,'text-anchor':'middle',fill:'#1979a4','font-size':13,'pointer-events':'none',stroke:'#fbfdfc','stroke-width':4,'paint-order':'stroke'},`v = ${valid?r.exitSpeed.toFixed(2):'—'} m/s`);
   if(flowMeter)shape('text',{x:490,y:canvasHeight-18,fill:'#1979a4','font-size':19},`Q = ${valid?(r.flow*1000).toFixed(3):'—'} l/s`);
   status.textContent=r.dry?text('The inlet must be between the vessel bottom and liquid surface. Move point 1 or a vessel handle.','Inloppet måste ligga mellan botten och vätskeytan. Flytta punkt 1 eller behållarens handtag.'):!scene.valve?text('Valve closed: hydrostatic pressure, zero flow.','Stängd ventil: hydrostatiskt tryck, inget flöde.'):r.blocked?text('Insufficient driving pressure to reach the outlet. Lower it or increase pressure / liquid level.','Otillräckligt drivande tryck för att nå utloppet. Sänk det eller öka trycket / vätskenivån.'):!scene.closed&&scene.stations.some(p=>p.z>scene.level)?text('Primed siphon: pressure at the crest is below atmospheric pressure. The drop from the liquid surface to the outlet drives the flow.','Fylld hävert: trycket vid krönet är lägre än atmosfärstrycket. Höjdskillnaden från vätskeytan till utloppet driver flödet.'):text('Steady ideal flow · select a point to explore its energy.','Stationärt idealflöde · välj en punkt för att undersöka dess energi.');
   warning.hidden=!r.cavitation;
@@ -234,7 +237,11 @@ export function renderBernoulliModule({ t, language }: ModuleRenderContext): HTM
   const resultRow=el('div','','bf-result-row');
   results.replaceChildren(resultRow);
   const table=document.createElement('table');const thead=table.createTHead();const row=thead.insertRow();[text('Point','Punkt'),text('Height / m','Höjd / m'),absolute?text('Static (abs.) / kPa','Statiskt (abs.) / kPa'):text('Static (gauge) / kPa','Statiskt (övertryck) / kPa'),text('Dynamic / kPa','Dynamiskt / kPa'),text('Potential / kPa','Potentiellt / kPa'),absolute?text('Sum (abs.) / kPa','Summa (abs.) / kPa'):text('Sum (gauge) / kPa','Summa (övertryck) / kPa'),text('Speed / m/s','Fart / m/s')].forEach(s=>{const th=document.createElement('th');th.textContent=s;row.append(th);});
-  const body=table.createTBody();r.points.forEach((p,i)=>{const tr=body.insertRow();if(i===selected)tr.className='bf-selected';[String(i+1),p.z.toFixed(2),valid?(p.pressure+pressureOffset).toFixed(2):'—',valid?(p.kinetic*density*G/1000).toFixed(2):'—',(p.z*density*G/1000).toFixed(2),valid?(r.head*density*G/1000+pressureOffset).toFixed(2):'—',valid?p.speed.toFixed(2):'—'].forEach(s=>tr.insertCell().textContent=s);});const tableWrap=el('div','','bf-result-table');tableWrap.append(table);resultRow.append(tableWrap,bernoulliLaw(sv));
+  const body=table.createTBody();r.points.forEach((p,i)=>{const tr=body.insertRow();if(i===selected)tr.className='bf-selected';[String(i+1),p.z.toFixed(2),valid?(p.pressure+pressureOffset).toFixed(2):'—',valid?(p.kinetic*density*G/1000).toFixed(2):'—',(p.z*density*G/1000).toFixed(2),valid?(r.head*density*G/1000+pressureOffset).toFixed(2):'—',valid?p.speed.toFixed(2):'—'].forEach(s=>tr.insertCell().textContent=s);});
+  const jetRow=body.insertRow();jetRow.className='bf-jet-row';
+  const exitPoint=scene.stations.at(-1)!;
+  [text('Jet (after valve)','Stråle (efter ventil)'),exitPoint.z.toFixed(2),valid&&r.opening>0?pressureOffset.toFixed(2):'—',valid&&r.opening>0?(.5*density*r.exitSpeed**2/1000).toFixed(2):'—',(exitPoint.z*density*G/1000).toFixed(2),valid&&r.opening>0?(r.head*density*G/1000+pressureOffset).toFixed(2):'—',valid?r.exitSpeed.toFixed(2):'—'].forEach(value=>jetRow.insertCell().textContent=value);
+  const tableWrap=el('div','','bf-result-table');tableWrap.append(table);resultRow.append(tableWrap,bernoulliLaw(sv));
   if(!valid)return;
   const p=r.points[selected];const bars=el('div','','bf-bars');[[text('Static','Statiskt'),p.pressure+pressureOffset,'#b77935'],[text('Dynamic','Dynamiskt'),p.kinetic*density*G/1000,'#268eb8'],[text('Potential','Potentiellt'),p.z*density*G/1000,'#75894e']].forEach(([label,value,color])=>{const row=el('div','','bf-bar-row');row.append(el('span',`${label} ${Number(value).toFixed(2)} kPa`));const bar=el('div','','bf-bar');bar.style.width=`${Math.min(100,Math.abs(Number(value))/Math.max(Math.abs(p.pressure+pressureOffset),p.kinetic*density*G/1000,Math.abs(p.z*density*G/1000),1)*100)}%`;bar.style.background=String(color);row.append(bar);bars.append(row);});const energyDetails=el('details','','bf-energy-details') as HTMLDetailsElement;energyDetails.open=comparisonOpen;energyDetails.append(el('summary',text('Compare pressure contributions','Jämför tryckbidragen')),el('p',text('Static pressure p · dynamic pressure ½ρv² · potential pressure ρgz (kPa). The pressure reference follows the absolute-pressure setting; potential pressure is zero at z = 0. Bar lengths show magnitudes.','Statiskt tryck p · dynamiskt tryck ½ρv² · potentiellt tryck ρgz (kPa). Tryckreferensen följer inställningen för absoluttryck; potentiellt tryck är noll vid z = 0. Stapellängder visar belopp.')),bars);results.append(energyDetails);
  }
