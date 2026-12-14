@@ -1,8 +1,10 @@
+import en from "./locales/en.json";
+import sv from "./locales/sv.json";
 import { resolveLanguage, rememberLanguage } from "../../../shared/language.js";
 
 const dictionaries = {
-  en: () => import("./locales/en.json", { with: { type: "json" } }),
-  sv: () => import("./locales/sv.json", { with: { type: "json" } }),
+  en,
+  sv,
 };
 
 export async function createI18n({ defaultLanguage }) {
@@ -14,9 +16,8 @@ export async function createI18n({ defaultLanguage }) {
         return;
       }
 
-      const module = await dictionaries[nextLanguage]();
       i18n.language = nextLanguage;
-      i18n.dictionary = module.default;
+      i18n.dictionary = dictionaries[nextLanguage];
       rememberLanguage(nextLanguage);
     },
     t(key, values = {}) {

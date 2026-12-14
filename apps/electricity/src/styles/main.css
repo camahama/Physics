@@ -2481,3 +2481,19 @@ button {
 .circuit-builder-value-editor input { min-width: 0; padding: .5rem; font: inherit; }
 .circuit-builder-value-editor button { padding: .5rem .8rem; font: inherit; cursor: pointer; }
 .circuit-builder-component:focus-visible { outline: 2px solid #0e7893; }
+
+.three-phase-load-value[role="button"] {
+  cursor: text;
+}
+
+.three-phase-load-editor {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--three-phase-border);
+  border-radius: 4px;
+  padding: 0.3rem;
+  background: var(--three-phase-bg);
+  color: var(--three-phase-text);
+  font: inherit;
+  text-align: right;
+}

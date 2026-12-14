@@ -1,3 +1,4 @@
+import { currentScale, parseLoadPower } from "./quantity.js";
 import type { ModuleRenderContext } from "../../config/modules.js";
 import { createPackageCredit } from "../../components/packageCredit.js";
 import {
@@ -12,8 +13,7 @@ import {
 const V_PHASE_RMS = 230;
 const MAX_PHASE_POWER_W = 2000;
 const MAX_DELTA_POWER_W = 3000;
-const GRID_MAX_AMP = 20;
-const CURRENT_TICKS_A = [5, 10, 15, 20];
+
 const WAVE_SAMPLES = 220;
 const WAVE_CYCLES = 1.25;
 const PERIOD_MS = 20;
@@ -136,6 +136,8 @@ export function renderThreePhaseModule({ t, language = "sv" }: ModuleRenderConte
       suffix: t(`modules.threePhase.${load.suffixKey}`),
       color: LOAD_COLORS[load.key],
       max: load.max,
+      voltageRms: V_PHASE_RMS * (load.kind === "delta" ? Math.sqrt(3) : 1),
+      language,
       value: state[load.key],
       onChange(value) {
         state[load.key] = value;
@@ -167,6 +169,8 @@ export function renderThreePhaseModule({ t, language = "sv" }: ModuleRenderConte
         suffix: t(`modules.threePhase.${load.suffixKey}`),
         color: LOAD_COLORS[load.key],
         max: load.max,
+        voltageRms: V_PHASE_RMS * (load.kind === "delta" ? Math.sqrt(3) : 1),
+        language,
         value: state[load.key],
         onChange(value) {
           state[load.key] = value;
@@ -281,10 +285,12 @@ function createLoadSlider(args: {
   suffix: string;
   color: string;
   max: number;
+  voltageRms: number;
+  language: string;
   value: number;
   onChange: (value: number) => void;
 }) {
-  const row = document.createElement("label");
+  const row = document.createElement("div");
   row.className = "three-phase-slider-row";
 
   const label = element("span", "three-phase-load-label");
@@ -293,22 +299,79 @@ function createLoadSlider(args: {
 
   const input = document.createElement("input");
   input.type = "range";
+  input.setAttribute("aria-label", `${args.base}${args.subscript}${args.suffix} (W)`);
   input.min = "0";
   input.max = String(args.max);
-  input.step = "10";
+  input.step = "any";
   input.value = String(args.value);
   input.style.accentColor = args.color;
 
   const value = element("strong", "three-phase-load-value", `${args.value.toFixed(0)} W`);
   value.style.color = args.color;
 
+  const swedish = args.language === "sv";
+  const hint = swedish ? "Dubbelklicka för att ange W eller ohm" : "Double-click to enter W or ohm";
+  value.title = hint;
+  value.tabIndex = 0;
+  value.setAttribute("role", "button");
+  value.setAttribute("aria-label", `${args.base}${args.subscript}: ${hint}`);
+  const editor = document.createElement("input");
+  editor.type = "text";
+  editor.className = "three-phase-load-editor";
+  editor.hidden = true;
+  editor.setAttribute("aria-label", `${args.base}${args.subscript} (W / ohm)`);
+  editor.title = swedish ? "Ange en positiv effekt i W eller t.ex. 500 ohm (0 W kopplar bort lasten)" : "Enter a positive power in W or e.g. 500 ohm (0 W disconnects the load)";
+  let currentValue = args.value;
+  function startEditing(event: Event) {
+    event.preventDefault();
+    editor.value = String(Number(currentValue.toFixed(6)));
+    editor.setCustomValidity("");
+    value.hidden = true;
+    editor.hidden = false;
+    editor.focus();
+    editor.select();
+  }
+  function finishEditing() {
+    if (editor.hidden) return;
+    const power = parseLoadPower(editor.value, args.voltageRms);
+    if (power === null) {
+      editor.setCustomValidity(editor.title);
+      editor.reportValidity();
+      return;
+    }
+    currentValue = power;
+    input.value = String(power);
+    value.textContent = `${power.toFixed(0)} W`;
+    editor.hidden = true;
+    value.hidden = false;
+    args.onChange(power);
+  }
+  value.addEventListener("dblclick", startEditing);
+  value.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") startEditing(event);
+  });
+  editor.addEventListener("input", () => editor.setCustomValidity(""));
+  editor.addEventListener("blur", finishEditing);
+  editor.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      finishEditing();
+    } else if (event.key === "Escape") {
+      editor.hidden = true;
+      value.hidden = false;
+      value.focus();
+    }
+  });
+
   input.addEventListener("input", () => {
-    const nextValue = Number(input.value);
+    const nextValue = Math.round(Number(input.value) / 10) * 10;
+    input.value = String(nextValue);
+    currentValue = nextValue;
     value.textContent = `${nextValue.toFixed(0)} W`;
     args.onChange(nextValue);
   });
 
-  row.append(label, input, value);
+  row.append(label, input, value, editor);
   return row;
 }
 
@@ -492,11 +555,14 @@ function createLinkedDiagrams(
   const plotTop = 32;
   const plotBottom = pane - 32;
   const plotWidth = plotRight - plotLeft;
-  const yScale = radius / GRID_MAX_AMP;
+  const maxAmp = currentScale(Math.max(...currents.map(magnitude)));
+  const tickStep = Math.max(5, Math.ceil(maxAmp / 20) * 5);
+  const currentTicks = Array.from({ length: Math.ceil(maxAmp / tickStep) }, (_, index) => Math.min((index + 1) * tickStep, maxAmp));
+  const yScale = radius / maxAmp;
   const colors = ["#cc3333", "#168a3b", "#2560c7", "#e8edf2"];
   const labels = ["1", "2", "3", "N"];
   const drawingOrder = [3, 0, 1, 2];
-  const yTicks = [-20, -15, -10, -5, 0, 5, 10, 15, 20];
+  const yTicks = [...currentTicks].reverse().map((tick) => -tick).concat(0, currentTicks);
   const xTicksMs = [0, 5, 10, 15, 20, 25];
 
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -507,17 +573,17 @@ function createLinkedDiagrams(
 
   svg.innerHTML = `
     <defs>${colors.map((color, index) => `<marker id="three-phase-arrow-${index}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${color}" /></marker>`).join("")}</defs>
-    ${CURRENT_TICKS_A.map((tick) => `<circle cx="${centerX}" cy="${centerY}" r="${radius * (tick / GRID_MAX_AMP)}" class="three-phase-phasor-grid" />`).join("")}
+    ${currentTicks.map((tick) => `<circle cx="${centerX}" cy="${centerY}" r="${radius * (tick / maxAmp)}" class="three-phase-phasor-grid" />`).join("")}
     <line x1="${centerX - radius}" y1="${centerY}" x2="${centerX + radius}" y2="${centerY}" class="three-phase-axis" />
     <line x1="${centerX}" y1="${centerY - radius}" x2="${centerX}" y2="${centerY + radius}" class="three-phase-axis" />
-    ${CURRENT_TICKS_A.map((tick) => {
-      const y = centerY - (tick / GRID_MAX_AMP) * radius;
+    ${currentTicks.map((tick) => {
+      const y = centerY - (tick / maxAmp) * radius;
       return `<line x1="${centerX - 4}" y1="${y}" x2="${centerX + 4}" y2="${y}" class="three-phase-axis" /><text x="${centerX + 8}" y="${y + 4}" class="three-phase-scale-label">${tick} A</text>`;
     }).join("")}
     <line x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}" class="three-phase-axis" />
     <line x1="${plotLeft}" y1="${centerY}" x2="${plotRight}" y2="${centerY}" class="three-phase-axis" />
     ${yTicks.map((tick) => {
-      const y = centerY - (tick / GRID_MAX_AMP) * radius;
+      const y = centerY - (tick / maxAmp) * radius;
       return `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" class="three-phase-wave-grid" /><text x="${waveOffsetX + 4}" y="${y + 4}" class="three-phase-scale-label">${tick} A</text>`;
     }).join("")}
     ${xTicksMs.map((tickMs) => {
@@ -526,7 +592,7 @@ function createLinkedDiagrams(
     }).join("")}
     ${drawingOrder.map((index) => {
       const current = currents[index];
-      const [x2, y2] = vectorEnd(current, centerX, radius, GRID_MAX_AMP, timePhase);
+      const [x2, y2] = vectorEnd(current, centerX, radius, maxAmp, timePhase);
       const t0y = centerY - magnitude(current) * Math.sin(angle(current) + timePhase) * yScale;
       const labelY = index === 3 ? y2 + 18 : y2 - 6;
       return `
