@@ -16,3 +16,8 @@ test('invalid, nonfinite and incompatible units are rejected',()=>{
 test('density display units support entries beyond the slider range',()=>{
  for(const [raw,expected] of [['910 kg/m³',.91],['13.6 kg/dm³',13.6],['0,91',.91],['1.2 g/cm³',1.2]])assert.ok(Math.abs(parseQuantity(raw,'kg/dm³')-expected)<1e-10);
 });
+
+test('crest heights accept signed values and length units',()=>{
+ for(const [raw,expected] of [['12 m',12],['50 cm',.5],['-2 m',-2],['0',0],['1.5 km',1500]])assert.equal(parseQuantity(raw,'m'),expected);
+ assert.equal(parseQuantity('5 kPa','m'),null);
+});

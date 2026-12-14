@@ -10,7 +10,7 @@ export function tankCanvasHeight(width: number, screenHeight: number, simulation
 }
 export function fitHeights(heights: number[]): HeightView {
   const min = Math.min(...heights), max = Math.max(...heights);
-  const span = Math.max(max - min, .5);
+  const span = Math.max(max - min, .001);
   return { min: min - span * .15, max: max + span * .15 };
 }
 export function heightTicks(view: HeightView): number[] {
@@ -28,4 +28,20 @@ export function venturiColumnLayout(heights: number[], fullScale: number, magnif
   const enlarged = magnify && low >= 0 && difference > 1e-10;
   const scale = Math.min(enlarged ? 160 / difference : fullScale, maximumScale);
   return { enlarged, scale, levels: heights.map(h => enlarged ? 200 - (h - (high + low) / 2) * scale : 425 - h * scale) };
+}
+
+export const heightEditStep = (view: HeightView) => 10 ** Math.floor(Math.log10((view.max - view.min) / 100));
+export const formatHeight = (height: number) => String(Number(height.toPrecision(5)));
+export const formatFlowLitres = (flow: number) => flow === 0 ? '0.000' : flow * 1000 < .01 ? String(Number((flow * 1000).toPrecision(3))) : (flow * 1000).toFixed(3);
+
+/** The camera must never become a physical limit on editable point heights. */
+export function extendHeightView(view: HeightView, height: number): HeightView {
+  const padding = (view.max - view.min) * .1;
+  return { min: height < view.min ? height - padding : view.min, max: height > view.max ? height + padding : view.max };
+}
+
+/** A requested zoom may tighten empty space, but must contain the apparatus. */
+export function containHeights(view: HeightView, heights: number[]): HeightView {
+  const required = fitHeights(heights);
+  return { min: Math.min(view.min, required.min), max: Math.max(view.max, required.max) };
 }

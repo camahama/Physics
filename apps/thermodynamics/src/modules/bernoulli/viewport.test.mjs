@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 const compiled=ts.transpile(readFileSync(new URL('./viewport.ts',import.meta.url),'utf8'),{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022});
-const {fitHeights,heightToY,yToHeight,pixelsPerMetre,heightTicks,venturiColumnLayout,tankCanvasHeight}=await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const {fitHeights,heightToY,yToHeight,pixelsPerMetre,heightTicks,venturiColumnLayout,tankCanvasHeight,heightEditStep,formatHeight,formatFlowLitres,extendHeightView,containHeights}=await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 test('fit handles small, large, negative and coincident elevations',()=>{
  for(const heights of [[0,.01],[-1000,2500],[100,101],[2,2],[-20,-10]]){
   const view=fitHeights(heights);assert.ok(view.max>view.min);
@@ -48,4 +48,34 @@ test('tank canvas balances diagram height with partially visible results',()=>{
   for(const z of [-3,0,4,6])assert.ok(Math.abs(yToHeight(heightToY(z,view,height),view,height)-z)<1e-8);
   assert.ok(Math.abs((heightToY(1,view,height)-heightToY(4,view,height))/pixelsPerMetre(view,height)-3)<1e-8);
  }
+});
+
+test('centimetre setups rescale tightly and retain small readings',()=>{
+ const view=fitHeights([0,.03,.045,-.02]);assert.ok(view.max-view.min<.1);
+ assert.ok(heightEditStep(view)<=.001);
+ assert.equal(formatHeight(.005),'0.005');assert.equal(formatFlowLitres(.0000005),'0.0005');
+ const tiny=fitHeights([0,.002]);assert.ok(tiny.max-tiny.min<.003);
+});
+
+test('outlet edits can pass below zero even after zooming into positive heights',()=>{
+ const view={min:.01,max:.3};
+ const extended=extendHeightView(view,-.2);assert.ok(extended.min<-.2);assert.equal(extended.max,view.max);
+ assert.deepEqual(extendHeightView(view,.1),view);
+ const y=heightToY(-.2,view);assert.ok(yToHeight(y,view)<0);
+ const scaled=fitHeights([0,.25,.3,-.2]);assert.ok(scaled.min<-.2);
+});
+
+test('zooming never clips points or vessel, including small and negative heights',()=>{
+ for(const heights of [[0,3,7.5,1,2,4],[0,.25,.3,.02,-.2],[-100,250,10],[2,2]]){
+  let view=fitHeights(heights);
+  for(let i=0;i<10;i++){
+   const middle=(view.min+view.max)/2,half=(view.max-view.min)/4;
+   view=containHeights({min:middle-half,max:middle+half},heights);
+   for(const h of heights)for(const canvasHeight of [260,400,610]){
+    const y=heightToY(h,view,canvasHeight);
+    assert.ok(y>55&&y<canvasHeight-40,`${h} outside ${canvasHeight}px drawing`);
+   }
+  }
+ }
+ const wide={min:-10,max:10};assert.deepEqual(containHeights(wide,[0,1]),wide);
 });

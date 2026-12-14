@@ -35,8 +35,7 @@ using standard atmospheric pressure of 101.325 kPa. Results and animations remai
 the water surface, and an outlet below the raised vessel. Its inlet and ascending leg are inside the open vessel, and the pipe crosses
 above the rim before descending outside. The siphon has no sealed-vessel option;
 one draggable crest controls the top of a continuous inverted U-bend. The rim
-follows the water surface, with clearance above the water, and stays at least
-0.7 m below the crest. Lowering it also bounds the water surface and
+follows the water surface, with clearance above the water, and follows below the crest when possible, while remaining above the liquid surface. Lowering it also bounds the water surface and
 bottom inside the vessel. One diameter control applies to the whole siphon;
 the descending leg ends with a rounded 90° turn to the right for the free jet. It assumes a primed
 pipe; changing crest height changes pressure but not discharge at a fixed outlet. There is no draining, friction, branching,
@@ -155,3 +154,28 @@ diameter is pipe diameter times sqrt(open fraction). Drainage uses the same
 open area. The drawing shows exit speed separately from pipe velocities, and
 the table includes a Jet (after valve) row with atmospheric static pressure.
 The jet animation uses exit velocity and effective opening diameter.
+
+The siphon crest has a Top bend height value: double-click to enter any finite
+height, including units such as m or cm and values outside the displayed range.
+The view fits automatically after entry. Crest edits no longer enforce fixed
+clearances above the inlet/outlet or alter the liquid level and bottom. Curves
+adapt to low crest positions without negative drawing radii.
+
+Small apparatus: Rescale fits centimetre and millimetre geometry without the
+former half-metre scale floor. Smaller height range zooms in; drag rounding and
+keyboard steps follow the visible height span. The liquid depth may fall below
+20 cm, vessel freeboard scales with depth, and tubing accepts 0.5–120 mm.
+Height labels and very small l/s readings retain extra precision. A regression
+test covers draining a 25 cm-deep, 0.12 m² aquarium through a 4 mm siphon.
+
+All tank drawing updates constrain the requested height view to contain every
+pipe point, the surface, bottom and vessel top, with padding. Smaller height
+range therefore stops zooming before it would hide geometry; it never moves
+physical points. This guard also applies after direct height entry and resizing.
+
+Pressure and velocity annotations use measured SVG text bounds and greedy
+collision-aware placement. Surface/bottom handles, fixed text, point markers,
+and sampled pipe/vessel outlines are reserved first. Labels try nearby positions
+in priority order, with a coarse fallback search and plot-boundary constraints.
+Moved annotations receive leader lines to their measurement locations. Placement
+is deterministic and best-effort when the apparatus is exceptionally crowded.

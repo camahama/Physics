@@ -148,3 +148,10 @@ test('partial outlet opening restricts area and flow; pipe and jet speeds differ
  near(drainedLevel({...scene,outletOpening:.25},1,20),drainedLevel(scene,1,5));
  const shut=solve({...scene,outletOpening:0});near(shut.flow,0);near(shut.exitSpeed,0);near(drainedLevel({...scene,outletOpening:0},1,100),scene.level);
 });
+
+test('fish-tank siphon drains a small tank through a 4 mm tube',()=>{
+ const aquarium={bottom:0,level:.25,pressure:0,closed:false,valve:true,stations:[{x:1.5,z:.02,diameter:.004},{x:2.05,z:.3,diameter:.004},{x:3.1,z:-.1,diameter:.004}]};
+ const r=solve(aquarium);assert.ok(r.flow>0);assert.ok(r.points[1].pressure<0);
+ const later=drainedLevel(aquarium,.12,60);assert.ok(later<aquarium.level&&later>.02);
+ near(drainedLevel(aquarium,.12,1e9),.02);
+});

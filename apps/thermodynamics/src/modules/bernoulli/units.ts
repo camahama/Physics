@@ -1,5 +1,6 @@
-export type Unit = 'mm' | 'kPa' | 'l/s' | 'kg/m³' | 'kg/dm³' | '%';
+export type Unit = 'mm' | 'kPa' | 'l/s' | 'kg/m³' | 'kg/dm³' | '%' | 'm';
 const factors: Record<Unit, Record<string, number>> = {
+  m: {m:1,cm:.01,mm:.001,km:1000},
   '%': {'%':1},
   mm: {mm:1,cm:10,m:1000},
   kPa: {pa:.001,hpa:.1,kpa:1,mpa:1000,bar:100,atm:101.325},
